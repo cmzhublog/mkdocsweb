@@ -1,0 +1,6 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - postgres.yaml
+  - app.yaml
+# Use the generated .deploy/k8s overlay, which supplies configuration and secrets.

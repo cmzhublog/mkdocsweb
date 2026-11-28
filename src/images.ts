@@ -1,3 +1,4 @@
+import { createID } from './ids.ts';
 import type { Note, Workspace } from './documents.ts';
 import { filename } from './documents.ts';
 
@@ -37,7 +38,7 @@ export async function createImageAsset(note: Note, blob: Blob, originalName?: st
   if (blob.size > 20 * 1024 * 1024) throw new Error('单张图片不能超过 20 MiB。');
   const bytes = new Uint8Array(await blob.arrayBuffer()); const mime = imageMime(bytes);
   if (!mime) throw new Error('请使用 PNG、JPEG、GIF 或 WebP 图片。');
-  const id = crypto.randomUUID();
+  const id = createID();
   return { id, noteId: note.id, folder: imageDirectory(note), name: originalName ?? `image-${Date.now()}-${id.slice(0, 8)}.${imageExtensions[mime]}`, mime, base64: encodeImage(bytes) };
 }
 /** Only rewrite links to this note's owned images; ordinary text and code stay unchanged. */

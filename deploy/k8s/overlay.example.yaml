@@ -1,0 +1,50 @@
+# Copied to .deploy/k8s/kustomization.yaml by scripts/setup-k8s.sh.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mkdocsweb
+resources:
+  - ../../deploy/k8s
+  - namespace.yaml
+images:
+  - name: mkdocsweb:local
+    newName: registry.example.com/team/mkdocsweb
+    newTag: REPLACE_WITH_RELEASE
+configMapGenerator:
+  - name: app-config
+    literals:
+      - APP_ORIGIN=http://localhost:8080
+      - ALLOW_HTTP=true
+      - JENKINS_MCP_ALLOWED_ORIGINS=http://jenkins-mcp:8000
+      - TRUSTED_PROXY_CIDR=
+      - LISTEN_ADDR=0.0.0.0:8080
+      - STATIC_DIR=/app/dist
+      - ADMIN_USERNAME=admin
+      - MASTER_KEY_FILE=/run/secrets/master_key
+      - PGHOST=db
+      - PGPORT=5432
+      - PGDATABASE=mkdocsweb
+      - PGUSER=mkdocsweb
+      - PGPASSWORD_FILE=/run/secrets/postgres_password
+      - PGSSLMODE=disable
+  - name: postgres-init
+    files:
+      - 01-app-user.sh=db-init/01-app-user.sh
+secretGenerator:
+  - name: mkdocsweb-secrets
+    files:
+      - master_key=secrets/master_key
+      - postgres_password=secrets/postgres_password
+      - postgres_admin_password=secrets/postgres_admin_password
+      - admin_password=secrets/admin_password
+# Default StorageClass is used. Before first deployment, customize if required:
+# patches:
+#   - target:
+#       kind: StatefulSet
+#       name: db
+#     patch: |-
+#       - op: add
+#         path: /spec/volumeClaimTemplates/0/spec/storageClassName
+#         value: YOUR_STORAGE_CLASS
+#       - op: replace
+#         path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+#         value: 20Gi

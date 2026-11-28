@@ -1,6 +1,9 @@
 /** Keep Toast UI's own controls and commands, with a single scrolling header. */
 export function createEditorToolbar(host: HTMLElement) {
   const toolbar = host.querySelector<HTMLElement>('.toastui-editor-toolbar')!;
+  // Toast UI's virtual DOM still owns this node after we move it into the header.
+  const originalParent = toolbar.parentNode!;
+  const originalNext = toolbar.nextSibling;
   const buttons = toolbar.querySelector<HTMLElement>('.toastui-editor-defaultUI-toolbar')!;
   const viewport = document.createElement('div'); viewport.className = 'editor-tools-scroll';
   viewport.tabIndex = 0; viewport.setAttribute('role', 'region');
@@ -43,8 +46,10 @@ export function createEditorToolbar(host: HTMLElement) {
   };
   toolbar.addEventListener('pointerover', rememberAnchor);
   toolbar.addEventListener('click', rememberAnchor, true);
-  new MutationObserver(positionPopups).observe(toolbar, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
-  new ResizeObserver(refresh).observe(viewport);
+  const mutations = new MutationObserver(positionPopups);
+  mutations.observe(toolbar, { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
+  const resize = new ResizeObserver(refresh);
+  resize.observe(viewport);
   viewport.addEventListener('scroll', refresh, { passive: true });
   viewport.addEventListener('wheel', event => {
     if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY) || viewport.scrollWidth <= viewport.clientWidth) return;
@@ -62,5 +67,11 @@ export function createEditorToolbar(host: HTMLElement) {
   viewport.addEventListener('focusin', event => {
     if (event.target instanceof HTMLElement && event.target !== viewport && !event.target.closest('.toastui-editor-popup')) event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
-  return { viewport, row, refresh };
+  function destroy() {
+    mutations.disconnect(); resize.disconnect(); anchor = null;
+    // Restore ownership before instance.destroy() traverses the original UI tree.
+    originalParent.insertBefore(toolbar, originalNext?.parentNode === originalParent ? originalNext : null);
+    viewport.remove();
+  }
+  return { viewport, row, refresh, destroy };
 }

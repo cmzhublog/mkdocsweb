@@ -1,0 +1,99 @@
+# Optional resources; copy to .deploy/k8s/jenkins-mcp.yaml and add to resources.
+# Add jenkins-config/jenkins-secrets generators and replace the image via Kustomize.
+apiVersion: v1
+kind: Service
+metadata:
+  name: jenkins-mcp
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: jenkins-mcp
+  ports:
+    - name: mcp
+      port: 8000
+      targetPort: mcp
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jenkins-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: jenkins-mcp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: jenkins-mcp
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mcp
+          image: mkdocsweb-jenkins-mcp:local
+          envFrom:
+            - configMapRef:
+                name: jenkins-config
+          env:
+            - name: JENKINS_TOKEN_FILE
+              value: /run/secrets/jenkins_token
+          ports:
+            - name: mcp
+              containerPort: 8000
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            tcpSocket:
+              port: mcp
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: mcp
+            periodSeconds: 10
+          volumeMounts:
+            - name: token
+              mountPath: /run/secrets
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: token
+          secret:
+            secretName: jenkins-secrets
+            defaultMode: 0444
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: jenkins-mcp-internal
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: jenkins-mcp
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mkdocsweb
+      ports:
+        - port: 8000
+          protocol: TCP

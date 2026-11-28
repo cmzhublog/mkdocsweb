@@ -1,0 +1,26 @@
+# Optional. Copy to .deploy/k8s/ingress.yaml and add to overlay resources.
+# Requires an installed controller, a valid TLS Secret, and correct proxy trust.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mkdocsweb
+  annotations:
+    # These annotations apply only to compatible NGINX controllers.
+    nginx.ingress.kubernetes.io/proxy-body-size: 64m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+spec:
+  ingressClassName: REPLACE_WITH_INGRESS_CLASS
+  tls:
+    - hosts: [notes.example.com]
+      secretName: mkdocsweb-tls
+  rules:
+    - host: notes.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: app
+                port:
+                  number: 8080

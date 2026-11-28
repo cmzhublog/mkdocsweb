@@ -33,7 +33,7 @@ func databaseURL() string {
 }
 func transportConfig(origin, allow, proxy string) (Config, error) {
 	u, e := url.Parse(origin)
-	cfg := Config{Origin: origin, StaticDir: env("STATIC_DIR", "dist"), AllowHTTP: allow == "true"}
+	cfg := Config{Origin: origin, StaticDir: env("STATIC_DIR", "dist"), AllowHTTP: allow == "true", JenkinsMCPOrigins: env("JENKINS_MCP_ALLOWED_ORIGINS", "http://jenkins-mcp:8000")}
 	if e != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" || (u.Scheme != "https" && u.Scheme != "http") {
 		return cfg, errors.New("APP_ORIGIN must be an http(s) origin without a trailing slash")
 	}

@@ -1,3 +1,4 @@
+import { createID } from './ids.ts';
 import Editor from '@toast-ui/editor';
 import '@toast-ui/editor/dist/toastui-editor.css';
 import '@toast-ui/editor/dist/theme/toastui-editor-dark.css';
@@ -13,6 +14,7 @@ import { createGitPanel } from './git-ui';
 import { WorkspaceSaver } from './autosave';
 import { accountPanel } from './account';
 import { sessionRedirecting, type Session } from './api';
+import { appURL } from './navigation';
 import { createImageAsset, encodeImage, imageMime, imageReference, imageURL, markdownImagePath, renameNoteImages } from './images';
 import { documentImages } from './image-editor';
 import { documentArchive } from './image-export';
@@ -27,7 +29,7 @@ const icons = { GitBranch, FilePlus, Search, FolderOpen, Folder, FolderPlus, Che
 const icon = (name: string, cls = '') => `<i data-lucide="${name}" class="${cls}"></i>`;
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const escape = (text: string) => text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-export function mountEditor(restored: Workspace | null, revision: number, session: Session) {
+export function mountEditor(restored: Workspace | null, revision: number, session: Session, openGit = false) {
 let workspace: Workspace = restored ?? initialWorkspace();
 function initialWorkspace(): Workspace { return { folders: [], activeId: 'welcome', notes: [{ id: 'welcome', title: '欢迎来到你的写作空间', content: welcome, updatedAt: Date.now() }] }; }
 const active = () => workspace.notes.find(n => n.id === workspace.activeId)!;
@@ -50,11 +52,11 @@ document.documentElement.dataset.theme = theme;
 
 $('#app').innerHTML = `
   <aside class="sidebar" aria-label="文档导航">
-    <a class="brand" href="./" aria-label="MkDocs Web 首页"><span class="brand-mark">m<span>k</span></span><span>MkDocs <b>Web</b></span></a>
+    <a class="brand" href="./" aria-label="返回管理中心"><span class="brand-mark">m<span>k</span></span><span>MkDocs <b>Web</b></span></a>
     <label class="search">${icon('search')}<input id="search" placeholder="搜索你的文档…" aria-label="搜索文档" title="搜索文件名和已缓存正文"/><kbd>⌘ K</kbd></label>
     <div class="section-label tree-root" data-drop-root><span>文件</span><div class="tree-actions"><button id="new-note" class="icon-button" aria-label="新建文件" title="新建文件（⌘ / Ctrl + Shift + N）">${icon('file-plus')}</button><button id="new-folder" class="icon-button" aria-label="新建文件夹" title="新建文件夹">${icon('folder-plus')}</button><button id="import-folder" class="icon-button" aria-label="导入文件夹" title="导入文件夹">${icon('folder-open')}</button></div></div>
     <nav id="note-list" role="tree" aria-label="文档文件夹"></nav>
-    <div class="sidebar-bottom"><button id="git-repository" class="import-button">${icon('git-branch')} GitHub 仓库</button><button id="import" class="import-button">${icon('folder-open')} 导入 Markdown ${icon('upload')}</button><div class="sidebar-meta"><button id="account" class="text-button">账号管理</button><button id="theme" class="icon-button" aria-label="切换深色主题" title="切换深色主题">${icon('moon')}</button></div></div>
+    <div class="sidebar-bottom"><button id="dashboard-home" class="import-button">${icon('hard-drive')} 管理中心</button><button id="git-repository" class="import-button">${icon('git-branch')} GitHub 仓库</button><button id="import" class="import-button">${icon('folder-open')} 导入 Markdown ${icon('upload')}</button><div class="sidebar-meta"><button id="account" class="text-button">账号管理</button><button id="theme" class="icon-button" aria-label="切换深色主题" title="切换深色主题">${icon('moon')}</button></div></div>
   </aside>
   <main class="main">
     <header class="topbar"><div class="breadcrumb"><button id="sidebar-toggle" class="icon-button" aria-label="显示或隐藏文档列表">${icon('panel-left')}</button><span class="crumb-parent">我的文档</span><span class="slash">/</span><span id="crumb-title"></span></div><div class="editor-bar"><div class="editor-toolbar-mount"></div><span class="editor-bar-label">${icon('pen-line')} 开始书写</span><div class="writing-options"><button id="insert-image" class="text-button" title="图片保存在当前文档同名 .assets 目录">插入图片</button><label class="font-picker"><span>字体</span><select id="font-select" aria-label="文档字体" title="使用设备已安装的字体">${fontOptions.map(font => `<option value="${font.id}" ${font.id === documentFont.id ? 'selected' : ''}>${font.label}</option>`).join('')}</select>${icon('chevron-down')}</label><button id="source-toggle" class="mode-toggle" aria-pressed="false">${icon('code-xml')}<span>源码模式</span></button></div></div><div class="top-actions"><span id="save-state" role="status"></span><button id="focus" class="text-button">${icon('maximize')}<span>专注</span></button><div class="export-wrap"><button id="export" class="export-button" aria-expanded="false">${icon('download')} 导出 ${icon('chevron-down')}</button><div id="export-menu" class="dropdown" hidden><button data-export="md">Markdown (.md)</button><button data-export="bundle">文档与图片 (.zip)</button><button data-export="html">网页 (.html)</button><button data-export="print">打印 / 存为 PDF</button><button data-export="backup">备份所有文档 (.json)</button><button data-export="restore">恢复文档备份</button></div></div></div></header>
@@ -71,9 +73,10 @@ function makeEditor(content: string) {
   const host = document.createElement('div'); host.className = 'editor-instance'; host.hidden = true; $('#editor').append(host);
   const instance = new Editor({ el: host, height: '100%', initialEditType: sourceMode ? 'markdown' : 'wysiwyg', previewStyle: 'vertical', initialValue: content, language: 'zh-CN', usageStatistics: false, hideModeSwitch: true, theme, autofocus: false, plugins: [markdownShortcuts, clickToWrite, codeBlocks, documentImages(session.user.id, noteId, workspace)], placeholder: '直接输入 Markdown：## 完整标题后回车渲染标题，```javascript 后回车创建代码块…', toolbarItems: [['heading', 'bold', 'italic', 'strike'], ['hr', 'quote'], ['ul', 'ol', 'task'], ['table', 'link', 'image'], ['code', 'codeblock']], hooks: { addImageBlobHook: (blob, callback) => { uploadImage(noteId, blob, callback); } } });
   const stopCodeCopy = previewCodeCopy(host);
+  const toolbar = createEditorToolbar(host);
   const destroyEditor = instance.destroy.bind(instance);
-  instance.destroy = () => { stopCodeCopy(); destroyEditor(); };
-  editors.set(workspace.activeId, { instance, host, toolbar: createEditorToolbar(host) });
+  instance.destroy = () => { stopCodeCopy(); toolbar.destroy(); destroyEditor(); };
+  editors.set(workspace.activeId, { instance, host, toolbar });
   return instance;
 }
 let editor = makeEditor(active().content);
@@ -104,6 +107,20 @@ function persist() {
   void saver.flush().catch(() => {});
 }
 $('#account').onclick = () => accountPanel(session, async () => { await Promise.all(imageUploads); clearTimeout(saveTimer); saver.enqueue(workspace); await saver.flush(); });
+let leaving = false;
+async function returnToDashboard() {
+  if (leaving) return;
+  leaving = true;
+  try {
+    await Promise.all(imageUploads);
+    clearTimeout(saveTimer);
+    saver.enqueue(workspace);
+    await saver.flush();
+    location.assign(appURL('dashboard'));
+  } catch (error) { notify(`无法返回管理中心：${(error as Error).message}`); leaving = false; }
+}
+$('#dashboard-home').onclick = () => { void returnToDashboard(); };
+$('.brand').onclick = event => { event.preventDefault(); void returnToDashboard(); };
 function uploadImage(noteId: string, blob: Blob, insert: (url: string, text?: string) => void) {
   const promise = (async () => {
     const note = workspace.notes.find(n => n.id === noteId);
@@ -226,7 +243,7 @@ async function selectNote(id: string, expandFolders = true) {
 $('#retry-note').onclick = () => selectNote(workspace.activeId);
 
 function createNote(content = '', title = '未命名文档', folderId = selectedFolderId) {
-  const note = { id: crypto.randomUUID(), title, content, folderId, updatedAt: Date.now() };
+  const note = { id: createID(), title, content, folderId, updatedAt: Date.now() };
   workspace.notes.unshift(note); selectNote(note.id); $<HTMLInputElement>('#doc-title').focus(); $<HTMLInputElement>('#doc-title').select();
 }
 function download(content: string | Uint8Array<ArrayBuffer>, name: string, type: string) { const url = URL.createObjectURL(new Blob([content], { type })); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
@@ -302,7 +319,7 @@ async function editFolderName(id?: string) {
   if (workspace.folders.some(f => f.parentId === parentId && f.name === name && f.id !== id)) { notify('该位置已有同名文件夹。'); return; }
   if (folder) folder.name = name;
   else {
-    const newFolder = { id: crypto.randomUUID(), name, parentId, collapsed: false };
+    const newFolder = { id: createID(), name, parentId, collapsed: false };
     workspace.folders.push(newFolder); selectedFolderId = newFolder.id; revealFolder(parentId);
   }
   renderNotes(); persist();
@@ -377,7 +394,7 @@ $<HTMLInputElement>('#directory-input').onchange = async event => {
       const content = await file.text();
       const path = file.webkitRelativePath.split('/'); path.pop();
       const folderId = ensureFolderPath(workspace, path, parentId);
-      const note = { id: crypto.randomUUID(), title: file.name.replace(/\.(md|markdown|txt)$/i, ''), content, folderId, updatedAt: Date.now() };
+      const note = { id: createID(), title: file.name.replace(/\.(md|markdown|txt)$/i, ''), content, folderId, updatedAt: Date.now() };
       workspace.notes.push(note); importedNotes.push({ note, path: file.webkitRelativePath }); lastId = note.id; imported++;
     } catch { notify(`无法读取 ${file.name}`); }
   }
@@ -430,7 +447,9 @@ async function deleteNote(id: string) {
   if (!workspace.notes.length) createNote();
   else if (deletingActive) void selectNote(workspace.notes[0].id);
   else { renderNotes(); persist(); }
-  notify('文档已删除');
+  saver.enqueue(workspace);
+  try { await saver.flush(); notify('文档已删除并保存至服务器'); }
+  catch (error) { notify(`删除尚未保存至服务器，请先导出备份：${(error as Error).message}`); }
 }
 $('#delete-note').onclick = () => { void deleteNote(workspace.activeId); };
 $('#shortcuts').onclick = () => confirmDialog('<h2>写作快捷键</h2><p>⌘ / Ctrl + Shift + N　新建文档</p><p>⌘ / Ctrl + K　搜索文档</p><p>⌘ / Ctrl + S　保存至服务器</p><p>⌘ / Ctrl + /　切换源码模式</p><p>⌘ / Ctrl + B　加粗</p><p>⌘ / Ctrl + I　斜体</p><p>Esc　退出专注模式</p>');
@@ -449,4 +468,5 @@ window.addEventListener('beforeunload', event => {
   if (saveTimer || saver.dirty) { saver.enqueue(workspace); if (saver.dirty) { event.preventDefault(); event.returnValue = ''; } }
 });
 selectNote(workspace.activeId, false);
+if (openGit) gitPanel.open(selectedFolderId, workspace.activeId);
 }

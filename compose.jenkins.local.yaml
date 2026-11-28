@@ -1,0 +1,6 @@
+# Optional localhost access for local MCP clients. Keep the default internal-only
+# compose.jenkins.yaml for server deployments.
+services:
+  jenkins-mcp:
+    ports:
+      - "127.0.0.1:${JENKINS_MCP_PORT:-18000}:8000"

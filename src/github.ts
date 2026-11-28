@@ -1,3 +1,4 @@
+import { createID } from './ids.ts';
 import { imageReference } from './images.ts';
 import { APIError, gitFetch } from './api.ts';
 import { ensureFolderPath, type Workspace, type Note } from './documents.ts';
@@ -94,9 +95,9 @@ export function gitChanges(workspace: Workspace, repository: GitRepository): Git
 }
 
 export function attachRepository(workspace: Workspace, snapshot: GitSnapshot): GitRepository {
-  const id = crypto.randomUUID();
+  const id = createID();
   // Repository roots always start independently from local folders and other repositories.
-  const root = { id: crypto.randomUUID(), name: snapshot.repo, parentId: null, collapsed: false };
+  const root = { id: createID(), name: snapshot.repo, parentId: null, collapsed: false };
   workspace.folders.push(root);
   const repository = { ...snapshot, id, rootFolderId: root.id };
   (workspace.repositories ??= []).push(repository);
@@ -126,7 +127,7 @@ export function applySnapshot(workspace: Workspace, repository: GitRepository, s
     const old = existing.get(file.path);
     const remote = file.content === undefined ? { repositoryId: repository.id, path: file.path, sha: file.sha } : undefined;
     if (old) { old.content = file.content ?? ''; old.remote = remote; old.updatedAt = Date.now(); }
-    else workspace.notes.push({ id: crypto.randomUUID(), title: name.slice(0, -extension.length), fileExtension: extension, content: file.content ?? '', remote, folderId, updatedAt: Date.now() });
+    else workspace.notes.push({ id: createID(), title: name.slice(0, -extension.length), fileExtension: extension, content: file.content ?? '', remote, folderId, updatedAt: Date.now() });
   }
   // Keep the initial tree compact even for repositories with thousands of documents.
   workspace.folders.forEach(folder => { if (!oldFolders.has(folder.id)) folder.collapsed = true; });

@@ -1,0 +1,3 @@
+# Direct dependencies pinned for the selected upstream commit.
+mcp==1.30.0
+httpx==0.29.0

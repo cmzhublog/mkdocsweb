@@ -1,3 +1,4 @@
+import { createID } from './ids.ts';
 import { validImageAsset, type ImageAsset } from './images.ts';
 import type { GitRepository } from './git-types';
 export interface Note { id: string; title: string; content: string; updatedAt: number; folderId?: string | null; fileExtension?: string; remote?: { repositoryId: string; path: string; sha: string } }
@@ -63,18 +64,18 @@ export function canMoveFolder(folders: Folder[], id: string, parentId: string | 
 export function ensureFolderPath(workspace: Workspace, parts: string[], parentId: string | null = null): string | null {
   for (const name of parts.filter(Boolean)) {
     let folder = workspace.folders.find(f => f.parentId === parentId && f.name === name);
-    if (!folder) { folder = { id: crypto.randomUUID(), name, parentId, collapsed: false }; workspace.folders.push(folder); }
+    if (!folder) { folder = { id: createID(), name, parentId, collapsed: false }; workspace.folders.push(folder); }
     parentId = folder.id;
   }
   return parentId;
 }
 export function mergeWorkspace(target: Workspace, source: Workspace): void {
-  const ids = new Map(source.folders.map(f => [f.id, crypto.randomUUID()]));
-  const repositoryIds = new Map((source.repositories ?? []).map(r => [r.id, crypto.randomUUID()]));
+  const ids = new Map(source.folders.map(f => [f.id, createID()]));
+  const repositoryIds = new Map((source.repositories ?? []).map(r => [r.id, createID()]));
   target.folders.push(...source.folders.map(f => ({ ...f, id: ids.get(f.id)!, parentId: f.parentId ? ids.get(f.parentId)! : null })));
-  const noteIds = new Map(source.notes.map(n => [n.id, crypto.randomUUID()]));
+  const noteIds = new Map(source.notes.map(n => [n.id, createID()]));
   target.notes.push(...source.notes.map(note => ({ ...note, id: noteIds.get(note.id)!, folderId: note.folderId ? ids.get(note.folderId)! : null, ...(note.remote ? { remote: { ...note.remote, repositoryId: repositoryIds.get(note.remote.repositoryId)! } } : {}) })));
-  if (source.images?.length) (target.images ??= []).push(...source.images.map(a => ({ ...a, id: crypto.randomUUID(), noteId: noteIds.get(a.noteId)!, ...(a.remote ? { remote: { ...a.remote, repositoryId: repositoryIds.get(a.remote.repositoryId)! } } : {}) })));
+  if (source.images?.length) (target.images ??= []).push(...source.images.map(a => ({ ...a, id: createID(), noteId: noteIds.get(a.noteId)!, ...(a.remote ? { remote: { ...a.remote, repositoryId: repositoryIds.get(a.remote.repositoryId)! } } : {}) })));
   if (source.repositories?.length) (target.repositories ??= []).push(...source.repositories.map(r => ({ ...r, id: repositoryIds.get(r.id)!, rootFolderId: ids.get(r.rootFolderId)! })));
 }
 export function filename(title: string) { return (title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').trim() || '未命名文档').slice(0, 100); }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -23,27 +24,31 @@ const cookieName = "__Host-mkdocs-session"
 var usernamePattern = regexp.MustCompile(`^[a-z0-9_-]{3,40}$`)
 
 type Config struct {
-	Origin       string
-	StaticDir    string
-	TrustedProxy netip.Prefix
-	AllowHTTP    bool
+	Origin            string
+	StaticDir         string
+	TrustedProxy      netip.Prefix
+	AllowHTTP         bool
+	JenkinsMCPOrigins string
 }
 type attempt struct {
 	count int
 	until time.Time
 }
 type App struct {
-	store    *Store
-	cfg      Config
-	client   *http.Client
-	rateMu   sync.Mutex
-	attempts map[string]attempt
-	dummy    User
+	store              *Store
+	cfg                Config
+	client             *http.Client
+	rateMu             sync.Mutex
+	attempts           map[string]attempt
+	aiMu               sync.Mutex
+	aiBusy             map[string]bool
+	aiContextProviders []aiContextProvider
+	dummy              User
 }
 
 func newApp(s *Store, c Config) *App {
 	salt := "AAAAAAAAAAAAAAAAAAAAAA=="
-	a := &App{store: s, cfg: c, attempts: map[string]attempt{}, client: &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	a := &App{store: s, cfg: c, attempts: map[string]attempt{}, aiBusy: map[string]bool{}, aiContextProviders: defaultAIContextProviders(), client: &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	a.dummy = User{Salt: salt, Hash: passwordHash("dummy-password-never-valid", make([]byte, 16))}
 	return a
 }
@@ -63,6 +68,12 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	limit := int64(64 << 20)
 	if strings.HasPrefix(r.URL.Path, "/api/auth/") || strings.HasPrefix(r.URL.Path, "/api/admin/") {
 		limit = 16 << 10
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/jenkins/") {
+		limit = 64 << 10
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/ai/") {
+		limit = 128 << 10
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	d := json.NewDecoder(r.Body)
@@ -101,6 +112,20 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+	// Probes have no account data and must work with a Pod IP Host header and
+	// internal HTTP even when external traffic is terminated at a TLS proxy.
+	if (r.URL.Path == "/healthz" || r.URL.Path == "/readyz") && (r.Method == "GET" || r.Method == "HEAD") {
+		if r.URL.Path == "/readyz" {
+			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+			defer cancel()
+			if err := a.store.db.Ping(ctx); err != nil {
+				fail(w, 503, "not ready")
+				return
+			}
+		}
+		reply(w, 200, map[string]string{"status": "ok"})
+		return
+	}
 	if !a.secure(r) && !(a.cfg.AllowHTTP && strings.HasPrefix(a.cfg.Origin, "http://")) {
 		fail(w, 426, "请通过 HTTPS 访问服务")
 		return
@@ -158,6 +183,38 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, map[string]bool{"ok": true})
 	case r.URL.Path == "/api/auth/password" && r.Method == "POST":
 		a.changePassword(w, r, u)
+	case strings.HasPrefix(r.URL.Path, "/api/jenkins/"):
+		if u.Role != "admin" {
+			fail(w, 403, "Jenkins 控制台当前仅管理员可用")
+			return
+		}
+		switch {
+		case r.URL.Path == "/api/jenkins/config":
+			a.jenkinsConfig(w, r, u)
+		case r.URL.Path == "/api/jenkins/history" && r.Method == "GET":
+			history, err := a.jenkinsHistory(u.ID)
+			if err != nil {
+				fail(w, 500, "无法读取查询记录")
+				return
+			}
+			reply(w, 200, map[string]any{"history": history})
+		case r.URL.Path == "/api/jenkins/tools" && r.Method == "GET":
+			a.jenkinsTools(w, r, u)
+		case r.URL.Path == "/api/jenkins/call" && r.Method == "POST":
+			a.jenkinsCall(w, r, u)
+		default:
+			fail(w, 404, "接口不存在")
+		}
+	case r.URL.Path == "/api/ai/context" && r.Method == "GET":
+		a.aiContextCatalog(w, r, u)
+	case r.URL.Path == "/api/ai/context/preview" && r.Method == "POST":
+		a.aiContextPreview(w, r, u)
+	case r.URL.Path == "/api/ai/config":
+		a.aiConfig(w, r, u)
+	case r.URL.Path == "/api/ai/generate" && r.Method == "POST":
+		a.aiGenerate(w, r, u)
+	case r.URL.Path == "/api/ai/documents" && r.Method == "POST":
+		a.aiSaveDocument(w, r, u)
 	case r.URL.Path == "/api/workspace":
 		a.workspace(w, r, u)
 	case strings.HasPrefix(r.URL.Path, "/api/admin/"):

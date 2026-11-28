@@ -14,3 +14,5 @@ backend/mkdocsweb
 .secrets/
 
 backups/
+
+.deploy/

@@ -1,0 +1,29 @@
+.jenkins-settings summary { cursor:pointer; font-size:14px; font-weight:600; }
+#jenkins-connection-status { margin-left:14px; color:var(--muted); font-size:12px; font-weight:400; }
+.jenkins-settings form { max-width:680px; }
+.jenkins-settings label,.jenkins-query label { display:grid; gap:8px; margin:18px 0; font-size:13px; }
+.jenkins-settings input,.jenkins-query input,.jenkins-query select { min-width:0; width:100%; padding:10px 12px; font:inherit; line-height:1.6; color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:6px; }
+.jenkins-workspace { display:grid; grid-template-columns:270px minmax(0,1fr); gap:32px; align-items:start; }
+.jenkins-workspace h2 { font-size:17px; margin:0 0 20px; font-weight:600; }
+.jenkins-workspace h3 { font-size:13px; margin:26px 0 12px; font-weight:600; }
+.jenkins-query { border-right:1px solid var(--line); padding-right:26px; }
+.jenkins-shortcuts { display:flex; flex-wrap:wrap; gap:6px; }
+.jenkins-shortcuts button { padding:8px; border:1px solid var(--line); border-radius:5px; font-size:12px; }
+#jenkins-run { width:100%; border-radius:6px; padding:11px; font-size:13px; margin:10px 0; }
+.jenkins-result { min-width:0; }
+.jenkins-result-heading { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:12px; }
+.jenkins-ai-link { padding:9px 12px; border:1px solid var(--ui-accent-line); border-radius:6px; color:var(--green); font-size:12px; }
+.jenkins-ai-link:hover { background:var(--green-soft); }
+.jenkins-console { white-space:pre-wrap; overflow-wrap:anywhere; max-height:640px; min-height:180px; overflow:auto; background:var(--code); border:1px solid var(--line); border-radius:6px; padding:18px; font:12px/1.85 'SFMono-Regular',Consolas,monospace; tab-size:4; }
+#jenkins-raw summary { cursor:pointer; font-size:12px; color:var(--muted); margin:18px 0; }
+.jenkins-data-table { width:100%; table-layout:fixed; border-collapse:collapse; font-size:12px; margin:20px 0; }
+.jenkins-data-table th,.jenkins-data-table td { text-align:left; border-bottom:1px solid var(--line); padding:12px 7px; overflow-wrap:anywhere; }
+.jenkins-data-table th { color:var(--muted); font-weight:500; }
+.jenkins-data-table button { color:var(--green); padding:5px; }
+.jenkins-history-item { display:block; width:100%; text-align:left; padding:10px 4px; border-bottom:1px solid var(--line); font-size:11px; line-height:1.7; overflow-wrap:anywhere; }
+#jenkins-status { font-size:13px; line-height:1.8; margin:28px 0; overflow-wrap:anywhere; }
+.jenkins-workspace button:disabled,.jenkins-settings button:disabled { opacity:.5; cursor:default; }
+@media(max-width:1100px) { .jenkins-workspace { grid-template-columns:minmax(0,1fr); } .jenkins-query { border-right:0; border-bottom:1px solid var(--line); padding:0 0 26px; } #jenkins-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px; } }
+@media(max-width:500px) { #jenkins-fields { grid-template-columns:minmax(0,1fr); } #jenkins-connection-status { display:block; margin:8px 0 0; } }
+
+.jenkins-connect { width:100%; border:1px solid var(--ui-accent-line); border-radius:6px; color:var(--green); padding:10px; margin-bottom:15px; font-size:12px; }

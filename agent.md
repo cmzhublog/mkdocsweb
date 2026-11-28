@@ -1,6 +1,15 @@
 # MkDocs Web 项目上下文与后续开发指南
 
-> 更新日期：2026-11-27。本文是已有需求、实现和开发约定的交接摘要，供后续开发者或 Agent 阅读。以仓库实际代码、配置及用户最新指令为准；不要把历史运行状态当作当前状态。
+> 更新日期：2026-11-28。本文是已有需求、实现和开发约定的交接摘要，供后续开发者或 Agent 阅读。以仓库实际代码、配置及用户最新指令为准；不要把历史运行状态当作当前状态。
+
+## 当前功能与阅读顺序（2026-11-28 汇总）
+
+- 登录后直接进入管理中心，统一访问 mkdocsme、GitHub 文档、应用 AI 助手、Jenkins 只读控制台与账号管理。Jenkins 与用户管理仅限平台管理员。
+- DeepSeek 已接入应用级 AI，支持问答、操作文档与工作记录生成；来源包含应用概况、当前用户文档、仓库与当前管理员的 Jenkins 查询快照。Jenkins MCP 客户端现已实现，AI 使用用户选择的查询快照分析，尚不支持模型自动调用工具或执行 Jenkins 写操作。
+- 文档删除后刷新恢复的问题已修复：销毁编辑器前还原共享工具栏，并等待服务器保存成功。保留既有隔离、加密与版本冲突保护。
+- Docker Compose 与 Kubernetes 部署流程、数据库和首个管理员初始化、备份与迁移见 `docs/DEPLOYMENT.md`；Jenkins MCP 构建、部署及接入见 `docs/JENKINS.md`。
+- 本机平台地址为 `http://localhost:8080/`；Jenkins 入口为 `http://localhost:8080/?app=jenkins`。独立 MCP 已通过 Compose 启动，本机地址 `http://127.0.0.1:18000/mcp`，平台容器应使用 `http://jenkins-mcp:8000/mcp`。这些是已验证的历史状态，后续操作仍需检查服务是否运行。
+- 后文按时间保留各阶段实现记录；“未接入 Jenkins”“MCP 尚未启动”等是早期状态，以最后的 Jenkins 实现与启动记录为准。真实运行参数保留在 ignored `.deploy/`、`.env` 与 `.secrets/` 中，不上传仓库。
 
 ## 项目定位
 
@@ -291,3 +300,91 @@ git diff --check
 - `src/ui-polish.css` 在 screen 媒体下为编辑区建立明确的 flex 高度与定位边界：缓存 host 绝对定位填充 `#editor`，正文主容器与模式容器使用明确 inset/height，限制内容外溢并保留富文本内部滚动。
 - `src/editor.ts` 新建缓存 host 时先设 hidden，激活时再由现有流程显示；非 active-editor 实例不参与布局。打印规则不使用本次屏幕定位约束。
 - 生产构建及现有 65 项前端测试通过，但这些测试不证明视觉问题已消失。浏览器检查被自动审批阻止，返回工作区额度不足；此次尚未完成浏览器复现与修复后的视觉回归。额度恢复后重点验证多文档切换、富文本/源码切换、流程图纵向滚动和底部状态栏边界。
+
+### 统一管理中心（2026-11-28）
+
+- 根地址现在是管理中心，登录成功后清除功能参数并进入面板。`/?app=mkdocsme` 打开原写作空间，`/?app=mkdocsme&panel=git` 进入写作空间并打开现有 GitHub 仓库面板；未知功能参数回退管理中心。
+- `src/dashboard.ts` 和 `src/dashboard.css` 实现沿用现有灰绿配色的响应式面板，提供 mkdocsme、GitHub 仓库、账号设置和管理员用户管理入口。面板不读取工作区，也不展示虚构统计。普通用户不展示用户管理入口，服务端权限校验保持不变。
+- `src/navigation.ts` 集中定义功能地址。功能之间采用完整页面导航，避免编辑器的全局监听、缓存和自动保存实例在面板内重复挂载。
+- 编辑器品牌链接及侧栏“管理中心”按钮先等待图片任务、清除保存防抖并 flush 工作区，再返回面板；失败保留编辑器并提示。浏览器原生刷新/历史跳转继续沿用原有 beforeunload 保护。
+- 账号管理复用 `accountPanel`，可从面板直接聚焦修改密码或用户管理区域；不新增注册或跨用户文档访问能力。
+- 生产构建与 65 项前端测试通过。使用独立本机预览服务及内存测试数据验证登录落点、编辑器进入与保存返回、GitHub 面板直达、管理员/普通用户入口、手机账号面板退出；390px 视口页面宽度为 390px，无横向页面溢出。浏览器验证未连接或修改真实用户数据库。
+- 本次已执行 `docker compose up -d --build --wait` 更新本机服务，应用与数据库健康，保留原数据库卷及密钥；访问地址仍为 `http://localhost:8080/`。
+
+### DeepSeek AI 文档助手（2026-11-28）
+
+- 管理中心新增 `/?app=ai`，`src/ai.ts` / `src/ai.css` 提供操作文档、工作记录两种生成模式，草稿可编辑、下载，或保存后在 mkdocsme 打开。不会自动读取已有文档，只有用户填写的标题、材料与要求在生成时发送给 DeepSeek。
+- `backend/ai.go` 提供鉴权后的 `/api/ai/config`（GET/PUT/DELETE）、`/api/ai/generate`（POST）、`/api/ai/documents`（POST）。沿用会话、同源、CSRF 与账号切换保护。用户自行在页面配置 Key，不向聊天发送真实 Key。
+- Key 按用户存入现有加密 credentials 存储，使用独立 `用户ID:ai:deepseek` 命名空间；GET 只返回 configured/model，不回显 Key。空 Key 保留原值，删除连接不影响文档。没有加入文档备份、浏览器存储、日志或前端环境变量。
+- 固定 HTTPS 官方 `/chat/completions` 接口，不接受客户端代理地址；模型为查阅当日官方文档后的 `deepseek-flash` / `deepseek-v4-pro`，关闭思考、非流式、输出 4096 tokens。55 秒超时、1 MiB 响应保护，每用户仅一个进行中的请求；错误不透传上游原文，长度截断明确提示。
+- 保存以客户端草稿 ID 幂等，在数据库事务内向最新工作区追加文档，保留其他字段并增加 revision；旧编辑窗口继续触发版本冲突保护。草稿只在页面内存中，离开时提醒，不自动跨刷新恢复。
+- 前端 65 项测试、生产构建通过；后端带 race 的 PostgreSQL 临时 schema 全套测试通过，新增覆盖 Key 加密、不回显、账号隔离、CSRF、上游请求/错误、并发限制、文档追加、幂等与旧版本冲突。隔离浏览器用模拟生成结果验证了桌面/390px 手机的两类生成、修改和保存打开流程，页面无横向溢出。
+- 未配置真实 DeepSeek Key，尚未进行真实 API 调用或计费联调；用户在页面填写 Key 后即可使用。本站当前 HTTP 与后端到 DeepSeek 的 HTTPS 是不同链路，不能声称浏览器提交 Key 已经传输加密。
+- `go vet ./...` 通过；本次已重建部署本机 Compose 服务，应用与数据库均健康，原数据卷和密钥保留。
+
+### 删除文档中断与刷新恢复修复（2026-11-28）
+
+- 真实浏览器用隔离内存文档复现：顶部共享工具栏已移出 TOAST UI 原始父节点，销毁缓存编辑器时上游虚拟 DOM 的 removeChild 抛出 NotFoundError，导致删除后续的列表刷新和服务器保存中断。此前文件菜单仅确认/取消的验证没有覆盖确认后的销毁路径。
+- `createEditorToolbar` 记录原始父节点与相邻节点，提供 destroy：断开 MutationObserver、ResizeObserver，把工具栏恢复到原位置，再清理外部容器。`makeEditor` 的统一销毁入口先恢复工具栏，再调用上游实例销毁，适用于当前及隐藏缓存实例。
+- 删除列表仍即时更新，但只有 `WorkspaceSaver.flush()` 得到服务器确认才提示“文档已删除并保存至服务器”；失败明确提示删除尚未保存及导出备份，保留原版本冲突保护。
+- 生产构建和 65 项测试通过。隔离浏览器确认了删除当前文件、非当前缓存文件、最后一份文件后的空白替代文档，工具栏控件保留且无异常，刷新后删除结果保持。未删除用户真实文档。
+
+### 应用级 AI 与后续模块来源（2026-11-28）
+
+- 用户明确 AI 面向整个应用，后续 Jenkins MCP 等功能也需共享 AI。入口更名“应用 AI 助手”，新增 `assistant` 应用问答与分析，保留 procedure/record 生成及保存流程。本节替代前文仅手动材料、不读已有文档的旧范围。
+- `backend/ai_context.go` 定义模块来源注册表 `aiContextProvider`，包含 ID/名称/说明、List 和 Read 回调。内置应用概况、我的文档、GitHub 仓库；前端 `src/ai-context.ts` 从服务端发现来源，可全选、选择具体条目、刷新与预览，不硬编码来源列表。新模块可注册适配器复用问答和文档生成流程。
+- `/api/ai/context`（GET）只提供来源/条目元数据；`/api/ai/context/preview`（POST）预览选中内容；生成请求新增 contexts（source / 可选 ids）。服务端按当前会话身份解析最新来源，拒绝未知来源、重复来源、无权访问/已删除条目与超出 60000 字节总上限的内容，不静默截断。
+- 默认只选应用概况；文档与仓库需要用户选择。应用级范围不扩大账号权限，管理员也不能读取其他用户文档。凭据保持独立加密存储，不从原始仓库配置整体序列化。尚未打开的远程文档只提供标题与缺失正文提示，保留 Git 懒加载。
+- 已完成的是统一上下文来源层，尚未实现 Jenkins 连接、MCP 客户端或模型工具调用/执行循环。后续 Jenkins 可通过来源适配器提供构建、日志及操作结果；触发/停止构建需另行实现工具执行、服务端权限、操作确认和结果记录。当前提示词明确无执行工具，不允许声称已执行外部操作。
+- 构建、65 项前端测试、带 race 的 PostgreSQL 隔离后端测试通过。新增测试覆盖账号隔离、元数据与正文分离、选择条目、未加载文档、未知来源/超限拒绝、扩展适配器注册及问答来源透传。隔离浏览器验证全选/部分选择、预览、问答、保存打开，390px 无页面横向溢出；未调用真实 DeepSeek，也未接入实际 Jenkins。
+- Go 静态检查通过，已执行 Compose 重建部署，应用与数据库健康，保留原有文档、连接 Key、数据库卷和密钥。
+
+### 跨环境 Compose / Kubernetes 部署（2026-11-28）
+
+- 完整中文操作手册为 `docs/DEPLOYMENT.md`，README 新增入口。包含镜像构建/分发、全新安装、数据库角色与业务库/表初始化、首个管理员、普通用户和账号恢复、域名与代理、存储、备份、升级回滚、Compose/Kubernetes 互迁和排障。远端镜像仓库、Ingress/TLS、StorageClass 需按目标环境配置，未发布镜像或操作用户远端集群。
+- `scripts/setup-secrets.sh` 复用原四项密钥生成，原子创建缺失值、不覆盖既有值。Compose 初始化脚本复用此逻辑，`APP_IMAGE` 支持预构建镜像。`.deploy/` 已被 Git 和 Docker 构建上下文忽略。
+- `deploy/k8s/` 提供 PostgreSQL 17 单实例 StatefulSet、Headless Service、10Gi RWO PVC、应用 Deployment/Service、bootstrap-admin initContainer 和可选 Ingress 示例。`setup-k8s.sh` 生成本地 ignored overlay、命名空间、带哈希 ConfigMap/Secret，复制与 Compose 同源的数据库初始化脚本；重复运行保留配置，密钥不一致拒绝覆盖。主应用不挂载超级用户或初始化管理员密码。
+- 新增免登录探针 `/healthz`（HTTP 进程）和 `/readyz`（2 秒数据库连通性检查），供内部 Pod IP/HTTP 探针使用，返回固定状态不泄露配置；业务域名、TLS 和鉴权规则继续生效。Compose healthcheck 与 K8s readiness 使用 readyz，K8s liveness 使用 healthz。
+- 为其他环境显式 HTTP 部署修正 ID 生成：`src/ids.ts` 原生 randomUUID 不可用时使用 getRandomValues 生成 v4 UUID；文档、目录、图片、仓库和 AI 草稿使用共用入口，不退回 Math.random。
+- 已实际在独立 Compose 项目、新数据库卷，以及独立 kubeconfig 的 kind v0.27/Kubernetes v1.32.2 集群验证全新初始化、管理员登录、文档保存读取、镜像升级保留数据；Compose dump 在 Kubernetes 新空库按业务角色恢复，原主密钥解密、原账号登录和原文档读取通过。临时测试数据与现有用户数据隔离，测试环境完成后清理。
+- 67 项前端测试、后端带 race 隔离测试和 Go vet 通过。`scripts/check-deploy.sh` 离线检查 Compose 配置、Kustomize 渲染、脚本幂等及无效密钥拒绝，CI 增加相应检查；不连接目标集群。已有用户数据迁移必须在初始化前恢复原密钥和 dump，不能通过删卷更新服务。
+
+### Jenkins 只读维护控制台与 MCP（2026-11-28）
+
+- 用户选择无 Jenkins 插件的 `vesislavdimitrov/jenkins-read-only-mcp`，并明确确认先做只读控制台：任务、构建、日志、队列和 AI 分析。已在管理中心增加 `/?app=jenkins`；当前仅管理员可见并由后端强制鉴权。不是 SSH/Shell，不新增触发/停止构建、任意命令或自动写操作。
+- `backend/jenkins.go` 使用官方 Go MCP SDK v1.8.0 Streamable HTTP 客户端完成初始化、工具发现与调用；固定 12 项上游只读工具白名单、参数约束、超时、响应上限和禁止重定向。工具发现最多处理 100 条并去重，不直接把任意 MCP 工具开放给客户端。
+- `/api/jenkins/config`、`/tools`、`/call`、`/history` 沿用登录、Origin、CSRF 和账号切换保护。连接地址受部署侧 `JENKINS_MCP_ALLOWED_ORIGINS` 约束，默认 `http://jenkins-mcp:8000`，不允许 URL 凭据或查询参数。连接与可选代理 Token 按当前管理员存入现有加密 credentials，不回显 Token。
+- MCP 服务持有部署侧 Jenkins 只读账号，而非浏览器持有 Jenkins Token。上游 HTTP 服务缺少内置认证，所以 Compose 不映射主机端口，K8s 使用 ClusterIP 与限制来源应用 Pod 的 NetworkPolicy；跨主机另配认证代理。平台代理 Token 字段不等于 Jenkins API Token。
+- 查询成功后按当前账号加密保留最近 10 条快照，每条最多前 40000 字节并标注截取；切换连接地址或移除连接清理该账号快照。Jenkins AI 来源通过 Available 过滤管理员权限；“交给 AI 分析”选中本次快照并预填任务，用户点击发送才交给 DeepSeek。快照明确查询时间，不当作实时状态或操作执行证明，也不是长期不可变审计日志。
+- `src/jenkins.ts` / CSS 提供连接管理、工具选择、任务/构建详情导航、日志文本与结构化结果、历史查询和 AI 跳转；复用既有灰绿风格，连接按钮独立于可折叠设置区。日志/标题以 textContent 展示，不执行返回 HTML。
+- `scripts/setup-jenkins-mcp.sh` 固定上游提交 `6229a9f021ca2f2589b9dddc98a3a105728721ea`，将源码放到 ignored `.deploy/jenkins-mcp/source` 并保留 MIT 许可；完整 Python 依赖版本锁定于 `deploy/jenkins-mcp/requirements.lock`（MCP 1.30.0/httpx 0.29.0）。启动包装器读取挂载 Token 后运行未修改上游代码。
+- 可选部署文件为 `compose.jenkins.yaml`、`deploy/k8s/jenkins-mcp.yaml.example`；文档为 `docs/JENKINS.md`。当前项目已准备源码和示例配置，真实 Jenkins 地址/只读用户名需在 `.deploy/jenkins-mcp/jenkins.env` 填写，Token 在 `.secrets/jenkins_token` 填写，不能向聊天发送真实凭据。未配置时基础平台照常工作。
+- 67 项前端测试、带 race 的 PostgreSQL 后端隔离测试、Go vet 与可选 Compose/Kustomize 渲染检查通过。新增测试覆盖真实 MCP 协议服务、工具白名单、代理凭据加密、跨账号/普通用户拒绝、参数及端点边界、AI 读取快照。
+- 已用真实上游 MCP 镜像对接模拟 Jenkins 端到端验证 12 项工具发现、任务/日志/队列、快照 AI 预览和写操作拒绝；浏览器验证管理员连接设置、任务详情、日志 HTML 不执行、AI 自动选中快照，390px 无页面横向溢出。未连接用户真实 Jenkins，未调用真实 DeepSeek；K8s MCP 可选清单完成渲染检查，未在本次新建集群运行。
+- 已通过 Compose 重建更新当前基础平台，应用与数据库健康。独立集成测试环境已清理；真实 MCP 服务尚未启动，需填写实际 Jenkins 配置后按 `docs/JENKINS.md` 启动可选服务。
+
+### 本机 Jenkins MCP 启动（2026-11-28）
+
+- 已使用用户提供的实际 Jenkins 地址、只读用户名及本机 Token 启动 `jenkins-mcp`，未在文档记录真实凭据。新增 `compose.jenkins.local.yaml` 可选覆盖，仅绑定 `127.0.0.1:18000`；本机 MCP 地址为 `http://127.0.0.1:18000/mcp`，平台容器使用 `http://jenkins-mcp:8000/mcp`。
+- 修正严格 umask 下镜像文件不可读的问题；Token 文件保持 `0600`，启动读取后切换 UID/GID 10001。实际验证服务主进程 UID/GID 10001、有效 capabilities 为零、no-new-privileges 开启。
+- Compose 健康检查、本机端口 MCP 初始化、12 项工具发现、真实 Jenkins 根目录只读任务查询均成功。未触发构建、修改 Jenkins 或调用 DeepSeek；本次未改动基础应用服务和数据卷。
+
+### Jenkins 账号权限与本机维护补充（2026-11-28）
+
+- 用户要求不安装 Jenkins 插件；独立 MCP 本身不需要 Jenkins 插件。账号细粒度授权则取决于现有授权策略：已有矩阵或角色授权时可直接配置；若只有“登录用户可以做任何事”，不能把新账号单独配置成只读，也不能因 MCP 工具只读就称账号本身只读。未在本次操作中修改用户 Jenkins 的权限策略。
+- 只读账号的基础权限为 `Overall/Read` 和目标任务 `Job/Read`；`View/Read` 按视图访问需要授予。不授予构建、取消、配置、删除、脚本或管理权限。读取所有任务时可授予全局 `Job/Read`，限定部分任务时应在现有文件夹/任务或角色匹配规则中限制范围，并保证父文件夹可访问。
+- 全局 `Job/Read`、父文件夹以及 `authenticated` 等用户组均可能提供继承权限；权限会累加，取消账号自身的一项勾选不会撤销从用户组或父级继承的权限。API Token 使用所属账号权限，不能把高权限账号的 Token 单独设为只读。
+- 用户已在本机提供实际地址、用户名与 Token；真实值只保存于本地运行配置。已实际验证 MCP 初始化、12 个工具发现与根目录 91 个任务/文件夹条目的读取；这不证明所有任务的权限均已核验，也不证明 Jenkins 账号不存在写权限。
+- 本机启动/更新命令（保留配置和数据卷）：
+
+  ```sh
+  ./scripts/setup-jenkins-mcp.sh
+  docker compose -f compose.yaml -f compose.jenkins.yaml -f compose.jenkins.local.yaml \
+    --profile jenkins up -d --build --wait jenkins-mcp
+  docker compose -f compose.yaml -f compose.jenkins.yaml -f compose.jenkins.local.yaml \
+    --profile jenkins ps jenkins-mcp
+  ```
+
+- `compose.jenkins.local.yaml` 仅为本机客户端开放回环端口；默认 Compose 服务仅内部网络可达。MCP 地址是协议入口，不是 Jenkins 网页。平台连接使用内部地址；当前上游无内置 MCP Bearer 认证，本机部署无需在平台填写代理 Token。
+- 镜像修复了严格 umask 导致启动脚本不可读的问题。自动审批曾拒绝脚本将 Token 设置为 `0644`；现已改为 `0600`，父目录 `0700`，凭据读取后立即降权运行，已验证实际 UID/GID、capabilities 与 no-new-privileges。
+- 真实 Token、DeepSeek Key、数据库和管理员密码、主密钥、数据库卷、备份及 `.deploy/` 中的真实配置均不提交。新环境从示例与初始化脚本准备，不复用或生成新的主密钥来打开原有加密数据。

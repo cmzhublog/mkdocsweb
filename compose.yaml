@@ -3,12 +3,13 @@ name: mkdocsweb
 x-app: &app
   build:
     context: .
-  image: mkdocsweb:local
+  image: ${APP_IMAGE:-mkdocsweb:local}
   environment: &app-env
     APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
     ALLOW_HTTP: ${ALLOW_HTTP:-true}
     LISTEN_ADDR: 0.0.0.0:8080
     TRUSTED_PROXY_CIDR: ${TRUSTED_PROXY_CIDR:-}
+    JENKINS_MCP_ALLOWED_ORIGINS: ${JENKINS_MCP_ALLOWED_ORIGINS:-http://jenkins-mcp:8000}
     MASTER_KEY_FILE: /run/secrets/master_key
     PGHOST: db
     PGPORT: "5432"
@@ -72,7 +73,7 @@ services:
       init:
         condition: service_completed_successfully
     healthcheck:
-      test: [CMD, /app/mkdocsweb, healthcheck]
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/readyz]
       interval: 10s
       timeout: 5s
       retries: 5

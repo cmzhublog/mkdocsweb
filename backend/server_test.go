@@ -458,3 +458,24 @@ func TestMigrationPreservesEncryptedRecordsAndRefusesOverwrite(t *testing.T) {
 		t.Fatal("migration overwrote existing records")
 	}
 }
+
+func TestDeploymentHealthProbes(t *testing.T) {
+	a, _ := setup(t)
+	// Probe Host differs from APP_ORIGIN and internal traffic has no TLS or session.
+	probe := func(path string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "http://pod.internal:8080"+path, nil)
+		w := httptest.NewRecorder()
+		a.ServeHTTP(w, r)
+		return w
+	}
+	expectStatus(t, probe("/healthz"), 200)
+	expectStatus(t, probe("/readyz"), 200)
+	expectStatus(t, probe("/api/workspace"), 426)
+	a.store.db.Close()
+	expectStatus(t, probe("/healthz"), 200)
+	w := probe("/readyz")
+	expectStatus(t, w, 503)
+	if strings.Contains(w.Body.String(), "postgres") || strings.Contains(w.Body.String(), "password") {
+		t.Fatal("probe leaked connection details")
+	}
+}

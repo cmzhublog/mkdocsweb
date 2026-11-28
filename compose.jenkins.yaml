@@ -1,0 +1,34 @@
+# Optional companion service. Prepare its source/config using setup-jenkins-mcp.sh.
+services:
+  jenkins-mcp:
+    profiles: [jenkins]
+    image: ${JENKINS_MCP_IMAGE:-mkdocsweb-jenkins-mcp:local}
+    build:
+      context: ./.deploy/jenkins-mcp
+    env_file:
+      - ./.deploy/jenkins-mcp/jenkins.env
+    environment:
+      JENKINS_TOKEN_FILE: /run/secrets/jenkins_token
+    secrets:
+      - jenkins_token
+    restart: unless-stopped
+    mem_limit: 512m
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    healthcheck:
+      test: [CMD, python, -c, "import socket; s=socket.create_connection(('127.0.0.1',8000),3); s.close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - backend
+    # No host ports: only the Go backend should access this unauthenticated MCP.
+secrets:
+  jenkins_token:
+    file: ./.secrets/jenkins_token

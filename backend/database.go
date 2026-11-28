@@ -14,6 +14,7 @@ import (
 // Both adapters expose the same transactional encrypted-record operations.
 // bbolt remains available for existing installations and migration tests.
 type recordDB interface {
+	Ping(context.Context) error
 	View(func(*recordTx) error) error
 	Update(func(*recordTx) error) error
 	Close() error
@@ -112,6 +113,12 @@ func (d *localDB) View(fn func(*recordTx) error) error {
 func (d *localDB) Update(fn func(*recordTx) error) error {
 	return d.db.Update(func(tx *bolt.Tx) error { return fn(&recordTx{local: tx}) })
 }
+func (d *localDB) Ping(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return d.db.View(func(*bolt.Tx) error { return nil })
+}
 func (d *localDB) Close() error { return d.db.Close() }
 
 type postgresDB struct{ db *sql.DB }
@@ -161,4 +168,5 @@ func (d *postgresDB) run(write bool, fn func(*recordTx) error) error {
 }
 func (d *postgresDB) View(fn func(*recordTx) error) error   { return d.run(false, fn) }
 func (d *postgresDB) Update(fn func(*recordTx) error) error { return d.run(true, fn) }
+func (d *postgresDB) Ping(ctx context.Context) error        { return d.db.PingContext(ctx) }
 func (d *postgresDB) Close() error                          { return d.db.Close() }
