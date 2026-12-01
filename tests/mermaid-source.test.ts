@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkMermaidSource, isMermaidLanguage } from '../src/mermaid-source.ts';
+import { checkMermaidSource, isMermaidLanguage, mermaidSourceForRender } from '../src/mermaid-source.ts';
 
 test('accepts common Mermaid diagram types, frontmatter and init directives', () => {
   const sources = [
@@ -20,6 +20,27 @@ test('accepts common Mermaid diagram types, frontmatter and init directives', ()
   assert.equal(isMermaidLanguage('flow'), false);
   assert.equal(isMermaidLanguage('flowchart'), false);
   assert.equal(isMermaidLanguage('python'), false);
+});
+
+test('repairs paste artifacts: titles, language lines, wrapping fences and invisible characters', () => {
+  const title = '运维体系架构图\n\nflowchart TB\n  A --> B';
+  assert.doesNotThrow(() => checkMermaidSource(title));
+  assert.match(mermaidSourceForRender(title), /^flowchart TB/);
+
+  const language = 'mermaid\nflowchart LR\n  A --> B';
+  assert.doesNotThrow(() => checkMermaidSource(language));
+  assert.match(mermaidSourceForRender(language), /^flowchart LR/);
+
+  const fenced = '```mermaid\nflowchart TD\n  A --> B\n```';
+  assert.doesNotThrow(() => checkMermaidSource(fenced));
+  assert.equal(mermaidSourceForRender(fenced), 'flowchart TD\n  A --> B');
+
+  const invisibleChars = '\u200Bgraph TD\n  A --> B';
+  assert.doesNotThrow(() => checkMermaidSource(invisibleChars));
+  assert.match(mermaidSourceForRender(invisibleChars), /^graph TD/);
+
+  const frontmatter = '---\ntitle: 发布流程\n---\ngraph TD; A-->B';
+  assert.equal(mermaidSourceForRender(frontmatter).startsWith('---\ntitle: 发布流程'), true);
 });
 
 test('reports empty, unknown, oversized and overly long diagrams', () => {

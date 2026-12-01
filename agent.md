@@ -436,6 +436,7 @@ git diff --check
 - 复制、保存、Git 提交和 Markdown 导出保留原始 Mermaid 源码；HTML 导出把代码块替换为内联 SVG；切换深浅主题时重新渲染。
 - 新增 `tests/mermaid-source.test.ts` 覆盖图表类型、frontmatter/init 指令、空内容与超限。前端 69 项测试与生产构建通过。
 - 隔离 Compose 实例加无头浏览器验证：flowchart 与时序图渲染、源码往返、深色主题、390px 无横向溢出、Markdown 预览渲染、错误提示保留源码；恶意标签未生成 `img`、`script`、`a`、`href` 或 `foreignObject`。未逐一验证全部 Mermaid 图类型（例如 block、架构图）关闭 HTML 标签后的外观。
+- 2026-12-01 修复：块内首行若是粘贴产生的标题、`mermaid` 语言行、包裹围栏或零宽字符，渲染前会先修复，保存的源码保持不变；仍无法识别时错误信息会显示检测到的首行。新增测试覆盖这些情况，前端 70 项测试通过。
 - README 的“暂不包含 Mermaid”边界已同步更新；本机 Compose 服务随后重建部署。
 
 ### 静态资源压缩与缓存（2026-12-01）

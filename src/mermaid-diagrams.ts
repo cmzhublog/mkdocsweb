@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify';
-import { checkMermaidSource } from './mermaid-source.ts';
+import { checkMermaidSource, mermaidSourceForRender } from './mermaid-source.ts';
 
 type MermaidModule = (typeof import('mermaid'))['default'];
 let library: Promise<MermaidModule> | undefined;
@@ -112,7 +112,7 @@ export async function mermaidSVG(source: string): Promise<string> {
     configuredTheme = theme;
   }
   const id = `mkdocs-mermaid-${++svgSequence}`;
-  const { svg } = await mermaid.render(id, source);
+  const { svg } = await mermaid.render(id, mermaidSourceForRender(source));
   return sanitize(svg, id);
 }
 
