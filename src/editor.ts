@@ -261,7 +261,7 @@ async function exportNote(format: string) {
   if (format === 'print') { if (sourceMode) $('#source-toggle').click(); window.print(); return; }
   if (format === 'md') download(active().content, `${filename(active().title)}.md`, 'text/markdown;charset=utf-8');
   else { const fragment = document.createElement('div'); fragment.innerHTML = DOMPurify.sanitize(editor.getHTML());
-    fragment.querySelectorAll('.code-copy, .flow-source-toggle, .flow-canvas, .mermaid-source-toggle, .mermaid-canvas').forEach(control => control.remove());
+    fragment.querySelectorAll('.code-copy, .flow-source-toggle, .flow-canvas, .mermaid-source-toggle, .mermaid-canvas, .mermaid-controls').forEach(control => control.remove());
     try {
       for (const code of fragment.querySelectorAll('pre > code[data-language]')) {
         const language = code.getAttribute('data-language') ?? '';

@@ -431,7 +431,7 @@ git diff --check
 ### Mermaid 代码块渲染（2026-12-01）
 
 - 用户要求支持 Mermaid 语法。新增 `mermaid` 围栏，与 `flow`/`flowchart` 并列解析、互不混用；即时编辑默认显示图表，可切换源码编辑，Markdown 预览同样渲染，源码模式保持原文。
-- 懒加载 `mermaid@11.17.2`，只有文档出现 Mermaid 块时下载。顶层配置 `htmlLabels:false` 关闭 HTML 标签，避免 `foreignObject`；图表按自然宽度显示，窄屏等比缩小，不产生横向滚动。
+- 懒加载 `mermaid@11.17.2`，只有文档出现 Mermaid 块时下载。顶层配置 `htmlLabels:false` 关闭 HTML 标签，避免 `foreignObject`。图表按原始像素尺寸渲染，固定节点与字号，不再压缩到容器宽度；空间不足时在图内滚动并支持拖拽平移，“适应宽度/原始大小”切换总览与细节，高度上限 68vh。
 - 渲染使用 `securityLevel:'strict'`，再经 DOMPurify（SVG profile）清洗：禁止 `a`、`image`、`foreignObject`、`script`、动画标签、`href` 与事件属性。Mermaid 主题样式只保留作用于当前 SVG id 的规则，含 `url()`、`@import`、`expression` 的规则丢弃。源码上限 30,000 字符或 500 行，渲染结果上限 2 MB。
 - 复制、保存、Git 提交和 Markdown 导出保留原始 Mermaid 源码；HTML 导出把代码块替换为内联 SVG；切换深浅主题时重新渲染。
 - 新增 `tests/mermaid-source.test.ts` 覆盖图表类型、frontmatter/init 指令、空内容与超限。前端 69 项测试与生产构建通过。

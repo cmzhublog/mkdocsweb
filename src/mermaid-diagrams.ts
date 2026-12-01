@@ -87,19 +87,24 @@ function sanitize(raw: string, id: string) {
   template.innerHTML = clean;
   const svg = template.content.querySelector('svg');
   if (!svg) throw new Error('图表渲染结果无效，请检查语法。');
-  const naturalWidth = (raw.match(/<svg[^>]*style="[^"]*max-width:\s*([^;"]+)/i)?.[1] ?? '100%').trim();
+  const viewBox = raw.match(/viewBox="\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)\s*"/i);
+  const styledWidth = raw.match(/<svg[^>]*style="[^"]*max-width:\s*([\d.]+)px/i)?.[1];
+  const width = styledWidth ? Number(styledWidth) : viewBox ? Number(viewBox[1]) : 0;
   svg.setAttribute('id', id);
   if (css) {
     const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
     style.textContent = css;
     svg.insertBefore(style, svg.firstChild);
   }
-  svg.removeAttribute('width');
-  svg.removeAttribute('height');
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', 'Mermaid 图表');
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-  svg.style.cssText = `display:block;width:100%;max-width:${naturalWidth};height:auto;margin:auto`;
+  if (width > 0) {
+    const height = viewBox ? Math.round(width * Number(viewBox[2]) / Number(viewBox[1])) : 0;
+    svg.setAttribute('width', String(Math.round(width)));
+    if (height > 0) svg.setAttribute('height', String(height));
+  }
+  svg.style.cssText = 'display:block;max-width:none;height:auto;margin:0 auto';
   return svg.outerHTML;
 }
 
@@ -124,6 +129,22 @@ export function mermaidPreview(shell: HTMLElement, read: () => string, editable:
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'region');
   canvas.setAttribute('aria-label', 'Mermaid 图表预览');
+  const controls = document.createElement('div');
+  controls.className = 'mermaid-controls';
+  controls.contentEditable = 'false';
+  if (editable) controls.style.left = '100px';
+  const fit = document.createElement('button');
+  fit.type = 'button'; fit.textContent = '适应宽度'; fit.setAttribute('aria-pressed', 'false');
+  fit.onmousedown = event => event.preventDefault();
+  fit.onclick = event => {
+    event.preventDefault(); event.stopPropagation();
+    const next = !canvas.classList.contains('mermaid-fit');
+    canvas.classList.toggle('mermaid-fit', next);
+    fit.setAttribute('aria-pressed', String(next));
+    fit.textContent = next ? '原始大小' : '适应宽度';
+    canvas.scrollLeft = 0;
+  };
+  controls.append(fit);
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = 'mermaid-source-toggle';
@@ -149,6 +170,21 @@ export function mermaidPreview(shell: HTMLElement, read: () => string, editable:
       }
     }
   }
+  let pan: { x: number; y: number; left: number; top: number } | null = null;
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || canvas.scrollWidth <= canvas.clientWidth + 2) return;
+    pan = { x: event.clientX, y: event.clientY, left: canvas.scrollLeft, top: canvas.scrollTop };
+    canvas.setPointerCapture(event.pointerId);
+    canvas.classList.add('mermaid-panning');
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!pan) return;
+    canvas.scrollLeft = pan.left - (event.clientX - pan.x);
+    canvas.scrollTop = pan.top - (event.clientY - pan.y);
+  });
+  const endPan = () => { pan = null; canvas.classList.remove('mermaid-panning'); };
+  canvas.addEventListener('pointerup', endPan);
+  canvas.addEventListener('pointercancel', endPan);
   const refresh = () => { clearTimeout(timer); timer = setTimeout(() => { void render(); }, 180); };
   toggle.onmousedown = event => event.preventDefault();
   toggle.onclick = event => {
@@ -157,14 +193,15 @@ export function mermaidPreview(shell: HTMLElement, read: () => string, editable:
     toggle.textContent = editing ? '预览图表' : '编辑源码'; toggle.setAttribute('aria-pressed', String(editing));
     if (!editing) void render();
   };
-  shell.classList.add('mermaid-diagram'); shell.classList.toggle('mermaid-editing', editing); shell.append(canvas);
+  shell.classList.add('mermaid-diagram'); shell.classList.toggle('mermaid-editing', editing);
+  shell.append(canvas, controls);
   if (editable) shell.append(toggle);
   const theme = new MutationObserver(refresh);
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   canvas.textContent = '正在生成图表…'; refresh();
   return {
     canvas, toggle, refresh,
-    owns: (target: Node) => canvas.contains(target) || toggle.contains(target),
-    destroy() { disposed = true; generation++; clearTimeout(timer); theme.disconnect(); canvas.remove(); toggle.remove(); shell.classList.remove('mermaid-diagram', 'mermaid-editing'); },
+    owns: (target: Node) => canvas.contains(target) || toggle.contains(target) || controls.contains(target),
+    destroy() { disposed = true; generation++; clearTimeout(timer); theme.disconnect(); canvas.remove(); toggle.remove(); controls.remove(); shell.classList.remove('mermaid-diagram', 'mermaid-editing'); },
   };
 }

@@ -173,14 +173,20 @@ button:disabled { opacity:.5; }
 /* Mermaid diagrams mirror the Flow layout contract: source stays canonical. */
 #app .mermaid-diagram { position:relative; min-height:96px; }
 #app .mermaid-diagram:not(.mermaid-editing)>pre,#app pre.mermaid-diagram>code { display:none!important; }
-#app .mermaid-canvas { padding:52px 18px 20px; overflow-x:hidden; white-space:normal; font:13px/1.7 system-ui; color:var(--muted); }
+#app .mermaid-canvas { padding:52px 18px 20px; cursor:grab; user-select:none; overflow:auto; max-height:68vh; overscroll-behavior:contain; scrollbar-width:thin; white-space:normal; font:13px/1.7 system-ui; color:var(--muted); }
 #app pre.mermaid-diagram .mermaid-canvas { padding:4px 0 0; }
 #app .mermaid-editing>.mermaid-canvas { display:none; }
 #app .mermaid-source-toggle { position:absolute; left:12px; top:9px; height:32px; padding:0 8px; color:var(--muted); font:12px/32px system-ui; border:1px solid var(--line); border-radius:5px; background:var(--paper); }
 #app .mermaid-source-toggle:hover { color:var(--green); background:var(--green-soft); }
 #app .mermaid-error { color:var(--ui-danger); overflow-wrap:anywhere; }
-#app .mermaid-canvas>svg { width:100%; max-width:100%; min-width:0; height:auto; }
-@media print { #app .mermaid-source-toggle { display:none!important; } #app .mermaid-canvas { padding-top:20px; } #app .mermaid-canvas svg { min-width:0!important; max-width:100%!important; } }
+#app .mermaid-canvas>svg { display:block; max-width:none; height:auto; margin:0 auto; }
+#app .mermaid-canvas.mermaid-fit>svg { width:100%!important; max-width:100%!important; height:auto!important; }
+#app .mermaid-canvas.mermaid-panning { cursor:grabbing; }
+#app .mermaid-controls { position:absolute; top:9px; left:12px; display:flex; gap:6px; z-index:3; }
+#app .mermaid-controls button { height:28px; padding:0 10px; font:12px/26px system-ui; color:var(--muted); border:1px solid var(--line); border-radius:5px; background:var(--paper); }
+#app .mermaid-controls button:hover,#app .mermaid-controls button[aria-pressed=true] { color:var(--green); background:var(--green-soft); }
+#app .mermaid-editing>.mermaid-controls { display:none; }
+@media print { #app .mermaid-source-toggle,#app .mermaid-controls { display:none!important; } #app .mermaid-canvas { padding-top:20px; overflow:visible; max-height:none; } #app .mermaid-canvas svg { min-width:0!important; max-width:100%!important; } }
 
 /* Unified Git review: file status plus old/new line numbers and exact +/- rows. */
 :root { --diff-add-bg:#e9f5ec; --diff-add-ink:#226238; --diff-delete-bg:#fbeceb; --diff-delete-ink:#a42b25; --diff-modify:#936111; --diff-hunk-bg:#eef2fb; }
