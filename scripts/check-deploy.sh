@@ -59,6 +59,34 @@ secretGenerator:
 YAML
   kubectl kustomize .deploy/jenkins-k8s-check > rendered-jenkins.yaml
 fi
+if [ -f "$repo_dir/compose.huaweicloud.yaml" ]; then
+  cp "$repo_dir/compose.huaweicloud.yaml" compose.huaweicloud.yaml
+  cp "$repo_dir/scripts/setup-huaweicloud-mcp.sh" scripts/
+  ./scripts/setup-huaweicloud-mcp.sh >/dev/null
+  cp .secrets/huaweicloud_mcp_token snapshot/huaweicloud_mcp_token
+  cp .secrets/huaweicloud_accounts.json snapshot/huaweicloud_accounts.json
+  ./scripts/setup-huaweicloud-mcp.sh >/dev/null
+  cmp .secrets/huaweicloud_mcp_token snapshot/huaweicloud_mcp_token
+  cmp .secrets/huaweicloud_accounts.json snapshot/huaweicloud_accounts.json
+  docker compose -f compose.yaml -f compose.huaweicloud.yaml --profile huaweicloud config --quiet
+  mkdir -p .deploy/huaweicloud-k8s-check
+  cp deploy/k8s/huaweicloud-mcp.yaml.example .deploy/huaweicloud-k8s-check/mcp.yaml
+  cp .secrets/huaweicloud_mcp_token .deploy/huaweicloud-k8s-check/huaweicloud_mcp_token
+  cp .secrets/huaweicloud_accounts.json .deploy/huaweicloud-k8s-check/huaweicloud_accounts
+  cat > .deploy/huaweicloud-k8s-check/kustomization.yaml <<'YAML'
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../k8s
+  - mcp.yaml
+secretGenerator:
+  - name: huaweicloud-secrets
+    files:
+      - huaweicloud_accounts
+      - huaweicloud_mcp_token
+YAML
+  kubectl kustomize .deploy/huaweicloud-k8s-check > rendered-huaweicloud.yaml
+fi
 # Invalid state must fail rather than silently rotating a key.
 : > .secrets/master_key
 if ./scripts/setup-secrets.sh >/dev/null 2>&1; then echo 'Empty key was accepted' >&2; exit 1; fi

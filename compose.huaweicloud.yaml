@@ -1,0 +1,32 @@
+# Optional multi-account billing companion; credentials stay in this service.
+services:
+  app:
+    env_file:
+      - ./.deploy/huaweicloud/app.env
+  huaweicloud-mcp:
+    profiles: [huaweicloud]
+    image: mkdocsweb-huaweicloud-mcp:local
+    build:
+      context: ./deploy/huaweicloud-mcp
+    secrets:
+      - huaweicloud_accounts
+      - huaweicloud_mcp_token
+    restart: unless-stopped
+    mem_limit: 768m
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:9528/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [backend]
+    # No host ports; only the application reaches the authenticated gateway.
+secrets:
+  huaweicloud_accounts:
+    file: ./.secrets/huaweicloud_accounts.json
+  huaweicloud_mcp_token:
+    file: ./.secrets/huaweicloud_mcp_token

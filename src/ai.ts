@@ -4,6 +4,9 @@ import { appURL } from './navigation';
 import { filename } from './documents';
 import './ai.css';
 import { createAIContext } from './ai-context';
+import Viewer from '@toast-ui/editor/dist/toastui-editor-viewer';
+import DOMPurify from 'dompurify';
+import '@toast-ui/editor/dist/toastui-editor-viewer.css';
 
 interface AIConfig { configured: boolean; model: string }
 export function mountAI() {
@@ -18,7 +21,7 @@ export function mountAI() {
       <section class="ai-brief" aria-labelledby="ai-brief-heading"><h2 id="ai-brief-heading">告诉 AI 你要做什么</h2>
         <form id="ai-generate-form"><label>任务类型<select name="kind"><option value="assistant">应用问答与分析</option><option value="procedure">操作文档</option><option value="record">工作记录</option></select></label><label>主题 / 文档标题<input name="title" required maxlength="100" placeholder="例如：梳理当前应用的发布流程" /></label><div id="ai-context" class="ai-context"></div><label>补充材料<textarea name="source" rows="10" maxlength="30000" placeholder="粘贴操作步骤、命令、配置或零散记录。未知的信息可以留空，AI 会标注待补充。"></textarea></label><label>具体要求<textarea name="instructions" rows="3" maxlength="3000" placeholder="例如：结合选中的来源总结发布流程，列出待确认事项。"></textarea></label><p class="ai-help">点击发送后，将把选中的应用来源、补充材料和要求发送至 DeepSeek，并按你的 DeepSeek 账户计费。</p><button class="primary" id="ai-generate" disabled>发送给 AI</button></form>
       </section>
-      <section class="ai-result" aria-labelledby="ai-result-heading"><div class="ai-result-heading"><h2 id="ai-result-heading">AI 结果</h2><span id="ai-model-label"></span></div><p class="ai-help">结果可以继续修改，并保存为操作文档或工作记录。</p><label class="ai-output-label">Markdown 正文<textarea id="ai-output" rows="25" placeholder="AI 的回答与整理结果会出现在这里。" spellcheck="false"></textarea></label><div class="ai-actions"><button class="primary" id="ai-save" disabled>保存并打开 mkdocsme</button><button id="ai-download" disabled>下载 Markdown</button></div></section>
+      <section class="ai-result" aria-labelledby="ai-result-heading"><div class="ai-result-heading"><h2 id="ai-result-heading">AI 结果</h2><span id="ai-model-label"></span></div><p class="ai-help">默认显示排版后的结果，切换到“编辑 Markdown”可修改正文。</p><div class="ai-result-modes" role="group" aria-label="结果显示方式"><button type="button" id="ai-show-preview" aria-pressed="true" aria-controls="ai-preview">预览</button><button type="button" id="ai-show-source" aria-pressed="false" aria-controls="ai-output-panel">编辑 Markdown</button></div><div id="ai-preview" class="ai-preview" role="region" aria-label="Markdown 渲染结果" tabindex="0"><p class="ai-preview-empty">AI 的回答与整理结果会显示在这里。</p><div id="ai-preview-content"></div></div><label id="ai-output-panel" class="ai-output-label" hidden>Markdown 正文<textarea id="ai-output" rows="25" placeholder="AI 的回答与整理结果会出现在这里。" spellcheck="false"></textarea></label><div class="ai-actions"><button class="primary" id="ai-save" disabled>保存并打开 mkdocsme</button><button id="ai-download" disabled>下载 Markdown</button></div></section>
     </div><p id="ai-status" role="status" aria-live="polite"></p>`;
   const $ = <T extends HTMLElement>(selector: string) => content.querySelector<T>(selector)!;
   const configForm = $<HTMLFormElement>('#ai-config-form');
@@ -30,12 +33,38 @@ export function mountAI() {
   const save = $<HTMLButtonElement>('#ai-save');
   const download = $<HTMLButtonElement>('#ai-download');
   const disconnect = $<HTMLButtonElement>('#ai-disconnect');
+  const preview = $('#ai-preview');
+  const previewButton = $<HTMLButtonElement>('#ai-show-preview');
+  const sourceButton = $<HTMLButtonElement>('#ai-show-source');
+  const viewer = new Viewer({
+    el: $('#ai-preview-content'), initialValue: '', usageStatistics: false,
+    customHTMLSanitizer: html => DOMPurify.sanitize(html),
+    linkAttributes: { target: '_blank', rel: 'noopener noreferrer' },
+  });
+  let renderedMarkdown = '';
+  function showResult(mode: 'preview' | 'source') {
+    const isPreview = mode === 'preview';
+    preview.hidden = !isPreview;
+    $('#ai-output-panel').hidden = isPreview;
+    previewButton.setAttribute('aria-pressed', String(isPreview));
+    sourceButton.setAttribute('aria-pressed', String(!isPreview));
+    if (isPreview) {
+      if (renderedMarkdown !== output.value) { viewer.setMarkdown(output.value); renderedMarkdown = output.value; }
+      $<HTMLElement>('.ai-preview-empty').hidden = !!output.value.trim();
+    }
+  }
+  previewButton.onclick = () => showResult('preview');
+  sourceButton.onclick = () => { showResult('source'); output.focus(); };
   $('#ai-transport').textContent = location.protocol === 'http:' ? ' 当前站点使用 HTTP 提交 Key，后端通过 HTTPS 调用 DeepSeek。' : ' 后端通过 HTTPS 调用 DeepSeek。';
   let configured = false, busy = false, dirty = false, saved = false;
   let documentID = createID();
   if (new URLSearchParams(location.search).get('source') === 'jenkins') {
     (generateForm.elements.namedItem('title') as HTMLInputElement).value = '分析 Jenkins 查询结果';
     (generateForm.elements.namedItem('instructions') as HTMLTextAreaElement).value = '根据选中的 Jenkins 查询快照分析状态、可能原因和排查步骤，区分已知结果与待确认事项，并整理为维护记录。';
+  }
+  if (new URLSearchParams(location.search).get('source') === 'huaweicloud') {
+    (generateForm.elements.namedItem('title') as HTMLInputElement).value = '分析华为云账单';
+    (generateForm.elements.namedItem('instructions') as HTMLTextAreaElement).value = '根据所选账单统计分析主要费用、服务占比与待核查事项。区分账号、币种和账单口径，不重复累计；标注同步完整性、查询时间和当月账单未最终出账的限制。仅有汇总时不要声称已检查全部明细，资源闲置需监控佐证。';
   }
   const context = createAIContext($('#ai-context'), () => { dirty = true; });
   function controls() {
@@ -81,6 +110,8 @@ export function mountAI() {
     try {
       const result = await api<{content: string; model: string; truncated: boolean; sources: string[]}>('/ai/generate', 'POST', { ...data, contexts: context.selections() });
       output.value = result.content; documentID = createID(); dirty = true;
+      showResult('preview');
+      preview.scrollTop = 0;
       $('#ai-model-label').textContent = result.model;
       status.textContent = result.truncated ? '草稿达到长度上限，内容可能未完成。请检查并补充后保存，或缩小范围重新生成。' : `AI 已完成，参考来源：${result.sources?.join('、') || '手动材料'}。请核对内容后再保存。`;
     } catch (error) { status.textContent = (error as Error).message; }

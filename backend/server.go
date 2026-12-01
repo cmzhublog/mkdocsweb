@@ -29,6 +29,8 @@ type Config struct {
 	TrustedProxy      netip.Prefix
 	AllowHTTP         bool
 	JenkinsMCPOrigins string
+	HuaweiMCPOrigins  string
+	HuaweiMCPToken    string
 }
 type attempt struct {
 	count int
@@ -69,7 +71,7 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	if strings.HasPrefix(r.URL.Path, "/api/auth/") || strings.HasPrefix(r.URL.Path, "/api/admin/") {
 		limit = 16 << 10
 	}
-	if strings.HasPrefix(r.URL.Path, "/api/jenkins/") {
+	if strings.HasPrefix(r.URL.Path, "/api/jenkins/") || strings.HasPrefix(r.URL.Path, "/api/huaweicloud/") {
 		limit = 64 << 10
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/ai/") {
@@ -183,6 +185,12 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(w, 200, map[string]bool{"ok": true})
 	case r.URL.Path == "/api/auth/password" && r.Method == "POST":
 		a.changePassword(w, r, u)
+	case strings.HasPrefix(r.URL.Path, "/api/huaweicloud/"):
+		if u.Role != "admin" {
+			fail(w, 403, "华为云账单当前仅管理员可用")
+			return
+		}
+		a.cloudAPI(w, r, u)
 	case strings.HasPrefix(r.URL.Path, "/api/jenkins/"):
 		if u.Role != "admin" {
 			fail(w, 403, "Jenkins 控制台当前仅管理员可用")

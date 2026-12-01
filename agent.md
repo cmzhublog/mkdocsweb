@@ -388,3 +388,23 @@ git diff --check
 - `compose.jenkins.local.yaml` 仅为本机客户端开放回环端口；默认 Compose 服务仅内部网络可达。MCP 地址是协议入口，不是 Jenkins 网页。平台连接使用内部地址；当前上游无内置 MCP Bearer 认证，本机部署无需在平台填写代理 Token。
 - 镜像修复了严格 umask 导致启动脚本不可读的问题。自动审批曾拒绝脚本将 Token 设置为 `0644`；现已改为 `0600`，父目录 `0700`，凭据读取后立即降权运行，已验证实际 UID/GID、capabilities 与 no-new-privileges。
 - 真实 Token、DeepSeek Key、数据库和管理员密码、主密钥、数据库卷、备份及 `.deploy/` 中的真实配置均不提交。新环境从示例与初始化脚本准备，不复用或生成新的主密钥来打开原有加密数据。
+
+
+### AI 结果 Markdown 渲染预览（2026-12-01）
+
+- 应用 AI 助手结果区默认显示渲染后的 Markdown，通过“预览 / 编辑 Markdown”切换；生成完成自动返回预览，修改源码后切回预览读取最新草稿。保存与下载继续使用 textarea 原始正文，不从渲染 DOM 反推内容。
+- 复用 TOAST UI Viewer，关闭使用统计，并以 DOMPurify 清洗 HTML；新窗口链接带 noopener noreferrer。不增加新依赖，不调用额外 AI 请求。
+- 生产构建与现有 67 项前端测试通过；隔离浏览器验证了标题、表格、引用、列表、代码块、源码往返以及脚本/危险链接清洗，390px 窄屏无页面横向溢出。使用模拟生成数据，未调用真实 DeepSeek、未修改真实用户文档。
+- 已通过 `docker compose up -d --build --wait app` 重建部署本机应用，应用与数据库健康，保留现有数据卷及密钥。
+
+### 华为云官方 DevKit 多账号账单模块（2026-12-01）
+
+- 用户要求安装官方 DevKit 并像 Jenkins 一样接入管理中心，明确需要多个独立云账号。新增 `/?app=huaweicloud`，管理员可见，后端强制鉴权；连接、账单与 AI 来源按应用管理员隔离。当前实现中国站各独立账号自身账单，不自动展开企业子账号。
+- 独立 `huaweicloud-mcp` 服务固定官方 DevKit 1.1.18、配套 KooCLI 7.3.12 和 npm 锁文件，关闭遥测和自动升级。自有网关仅暴露 `billing_accounts` / `billing_query`，通过官方 `huaweicloud_run_readonly_command` 执行四项 BSS 查询，不开放任意命令或写操作。未修改上游源码，未向 Codex 个人配置安装完整插件。
+- 云 AK/SK 只在 ignored `.secrets/huaweicloud_accounts.json`。稳定账号 ID 绑定独立 KooCLI profile，每次查询显式指定，worker 进程隔离。KooCLI 按系统用户目录保存配置，不能仅改变 HOME 做账号隔离。启动读凭据后降权 UID/GID 10001，已验证 CapEff=0、NoNewPrivs=1；CLI 配置在临时文件系统。
+- `scripts/setup-huaweicloud-mcp.sh` 初始化空账号数组、0600 代理令牌及 ignored `.deploy/huaweicloud/app.env`，不覆盖原凭据。Compose 将代理令牌提供给平台默认内部连接，云 AK/SK 不传给平台；管理员可覆盖连接，移除后不自动恢复默认连接。MCP 带 Bearer 鉴权，仅内部网络可达，无主机端口，平台校验部署来源白名单。
+- 四类账单为月度汇总、资源详单、流水账单和资源消费记录。按账号/月/类型逐页加密保存、可暂停续传；重新同步创建新快照并保留旧记录。每页最多 10 条，上游 50000 字符截取时逐步减至 1 条，仍过大则明确失败。总数、币种、分页结构异常时保留进度，不误标完整；单份快照 32 MiB 保护，历史最多近三年。API 无快照令牌，当月以及总数不变的内容变化仍需最终出账后复查。
+- `backend/huaweicloud.go` 使用精确十进制算术，按服务、区域、账单类型和前 20 个资源分组提供 AI 来源；不同账号、币种及账单口径不直接累计。AI 不接收凭据或全部逐条明细。前端支持账号选择、账期范围、原始明细分页、已同步完整 JSON 下载和“交给 AI 分析”，复用既有草稿保存及 Markdown 预览。
+- `docs/HUAWEICLOUD.md` 记录安装、账号文件、只读 IAM 权限和范围限制。部署文件为 `compose.huaweicloud.yaml` 与可选 K8s 示例；检查覆盖 Compose/Kustomize 渲染、初始化幂等及密钥保留，尚未在目标 Kubernetes 集群运行。
+- 生产构建、67 项前端测试、PostgreSQL 临时 schema 带 race 全套后端测试、网关测试与 Go vet 通过。真实 DevKit 配合模拟 CLI 验证 profile 隔离、截取重试和写操作拒绝；真实 Go MCP 客户端已连接安装后的网关并验证版本和鉴权。隔离浏览器验证四类同步、暂停续传、切换账号清空旧结果、AI 来源自动选择及预览，390px 无页面横向溢出。
+- 已重建部署基础应用及华为云 MCP；应用、数据库、华为云 MCP 与原 Jenkins MCP 均健康，保留原数据卷和主密钥。当前云账号文件为空，未读取真实华为云账单或调用真实 DeepSeek；需用户在本机配置各账号只读 AK/SK 后联调，不向聊天发送凭据。

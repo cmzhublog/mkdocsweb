@@ -1,0 +1,95 @@
+# Secret keys: huaweicloud_accounts and huaweicloud_mcp_token.
+# Application env: HUAWEICLOUD_MCP_TOKEN from the same token secret key.
+# Optional resources; copy to .deploy/k8s/huaweicloud-mcp.yaml and add to resources.
+# Add huaweicloud-secrets generator and replace the image via Kustomize.
+apiVersion: v1
+kind: Service
+metadata:
+  name: huaweicloud-mcp
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: huaweicloud-mcp
+  ports:
+    - name: mcp
+      port: 9528
+      targetPort: mcp
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: huaweicloud-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: huaweicloud-mcp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: huaweicloud-mcp
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mcp
+          image: mkdocsweb-huaweicloud-mcp:local
+          ports:
+            - name: mcp
+              containerPort: 9528
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 768Mi
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+              add: [SETUID, SETGID]
+          readinessProbe:
+            tcpSocket:
+              port: mcp
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: mcp
+            periodSeconds: 10
+          volumeMounts:
+            - name: token
+              mountPath: /run/secrets
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: token
+          secret:
+            secretName: huaweicloud-secrets
+            defaultMode: 0400
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: huaweicloud-mcp-internal
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: huaweicloud-mcp
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mkdocsweb
+      ports:
+        - port: 9528
+          protocol: TCP

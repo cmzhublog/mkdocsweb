@@ -14,6 +14,24 @@
 .ai-workbench textarea:focus-visible,.ai-settings select:focus-visible { outline:2px solid var(--green); outline-offset:3px; }
 .ai-workbench textarea::placeholder,.ai-workbench input::placeholder { color:var(--muted); }
 .ai-workbench #ai-output { min-height:520px; font-family:'SFMono-Regular',Consolas,'PingFang SC',monospace; font-size:13px; }
+.ai-result-modes { display:flex; gap:6px; margin:0 0 14px; }
+.ai-result-modes button { padding:8px 13px; border:1px solid var(--line); border-radius:6px; color:var(--muted); font-size:13px; }
+.ai-result-modes button[aria-pressed=true] { color:var(--green); background:var(--green-soft); border-color:var(--green); }
+.ai-result-modes button:focus-visible,.ai-preview:focus-visible { outline:2px solid var(--green); outline-offset:3px; }
+.ai-preview { min-height:520px; max-height:740px; overflow:auto; padding:20px; margin-bottom:19px; border:1px solid var(--line); border-radius:6px; background:var(--paper); overflow-wrap:anywhere; }
+.ai-preview[hidden],.ai-output-label[hidden] { display:none; }
+.ai-preview-empty { color:var(--muted); font-size:13px; line-height:1.8; }
+.ai-preview .toastui-editor-contents { font-family:var(--document-font,'SimSun','Songti SC',serif); color:var(--ink); font-size:15px; line-height:1.9; }
+.ai-preview .toastui-editor-contents h1 { font-size:25px; }
+.ai-preview .toastui-editor-contents h2 { font-size:21px; margin:28px 0 14px; }
+.ai-preview .toastui-editor-contents h3 { font-size:18px; }
+.ai-preview .toastui-editor-contents :is(h1,h2,h3,h4,h5,h6,p,li,strong) { color:var(--ink); }
+.ai-preview .toastui-editor-contents :is(h1,h2,table,th,td,blockquote) { border-color:var(--line); }
+.ai-preview .toastui-editor-contents table { display:block; max-width:100%; overflow-x:auto; font-size:13px; }
+.ai-preview .toastui-editor-contents th { background:var(--sidebar); color:var(--ink); font-weight:600; }
+.ai-preview .toastui-editor-contents :is(pre,code) { background:var(--sidebar); color:var(--ink); }
+.ai-preview .toastui-editor-contents a { color:var(--green); overflow-wrap:anywhere; }
+.ai-preview .toastui-editor-contents blockquote { color:var(--muted); }
 .ai-actions { display:flex; flex-wrap:wrap; gap:10px; }
 .ai-actions button,#ai-generate { padding:11px 16px; border:1px solid var(--line); border-radius:6px; font-size:13px; }
 .ai-actions .primary,#ai-generate { border-color:var(--green); }
