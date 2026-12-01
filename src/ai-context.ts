@@ -90,5 +90,14 @@ export function createAIContext(root: HTMLElement, onChange: () => void) {
     } catch (error) { preview.hidden = true; status.textContent = (error as Error).message; }
     finally { pending = false; updateDisabled(); }
   };
-  return { ready: load(), selections, setBusy(value: boolean) { externallyBusy = value; updateDisabled(); }, get pending() { return pending; } };
+  return { ready: load(), selections, select(refs: AIContextSelection[]) {
+    for (const group of groups) {
+      const ref = refs.find(ref => ref.source === group.source.id);
+      group.toggle.checked = !!ref && !ref.ids?.length;
+      group.items.forEach(item => { item.checked = !!ref && (!ref.ids?.length || ref.ids.includes(item.value)); });
+      if (ref?.ids?.length) { const count=group.items.filter(item=>item.checked).length; group.toggle.checked=count===group.items.length && count>0; group.toggle.indeterminate=count>0 && !group.toggle.checked; }
+      else group.toggle.indeterminate=false;
+    }
+    changed();
+  }, setBusy(value: boolean) { externallyBusy = value; updateDisabled(); }, get pending() { return pending; } };
 }

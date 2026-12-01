@@ -59,3 +59,10 @@
 #ai-context-preview { margin-top:16px; font-size:12px; }
 #ai-context-preview pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:320px; overflow:auto; padding:12px; background:var(--sidebar); border:1px solid var(--line); font-family:inherit; line-height:1.8; }
 #ai-context-status { font-size:12px; line-height:1.8; color:var(--muted); }
+.ai-followup { margin-top:28px; padding-top:24px; border-top:1px solid var(--line); }
+.ai-followup h3 { font-size:16px; font-weight:600; margin:0 0 12px; }
+#ai-history { margin-top:18px; font-size:13px; }
+#ai-history summary { cursor:pointer; color:var(--green); line-height:1.8; }
+.ai-history-message { margin:12px 0; padding:10px 12px; border:1px solid var(--line); border-radius:6px; }
+.ai-history-message pre { max-height:300px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--ink); font:inherit; line-height:1.8; }
+#ai-history[hidden] { display:none; }

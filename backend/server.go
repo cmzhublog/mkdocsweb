@@ -217,6 +217,8 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.aiContextCatalog(w, r, u)
 	case r.URL.Path == "/api/ai/context/preview" && r.Method == "POST":
 		a.aiContextPreview(w, r, u)
+	case r.URL.Path == "/api/ai/conversation":
+		a.aiConversationAPI(w, r, u)
 	case r.URL.Path == "/api/ai/config":
 		a.aiConfig(w, r, u)
 	case r.URL.Path == "/api/ai/generate" && r.Method == "POST":
