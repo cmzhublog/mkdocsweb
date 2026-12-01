@@ -121,6 +121,94 @@ export async function mermaidSVG(source: string): Promise<string> {
   return sanitize(svg, id);
 }
 
+function viewerButton(label: string, className = '') {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  if (className) button.className = className;
+  button.onmousedown = event => event.preventDefault();
+  return button;
+}
+
+/** Full-screen viewer keeps the diagram at a readable size with zoom and pan. */
+function openMermaidViewer(read: () => string) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'mermaid-viewer';
+  dialog.setAttribute('aria-label', 'Mermaid 图表全屏查看');
+  const bar = document.createElement('div');
+  bar.className = 'mermaid-viewer-bar';
+  const title = document.createElement('strong');
+  title.textContent = 'Mermaid 图表';
+  const spacer = document.createElement('span');
+  spacer.className = 'mermaid-viewer-spacer';
+  const zoomOut = viewerButton('−');
+  const zoomIn = viewerButton('+');
+  const fitScreenButton = viewerButton('适应屏幕');
+  const percent = document.createElement('span');
+  percent.className = 'mermaid-viewer-zoom';
+  percent.textContent = '100%';
+  const close = viewerButton('关闭', 'mermaid-viewer-close');
+  bar.append(title, spacer, zoomOut, percent, zoomIn, fitScreenButton, close);
+  const stage = document.createElement('div');
+  stage.className = 'mermaid-viewer-canvas';
+  stage.tabIndex = 0;
+  stage.textContent = '正在生成图表…';
+  dialog.append(bar, stage);
+  document.body.append(dialog);
+  document.body.classList.add('mermaid-viewer-open');
+  dialog.showModal();
+
+  let natural = 0, scale = 1;
+  const svgElement = () => stage.querySelector('svg');
+  const apply = (next: number) => {
+    const svg = svgElement();
+    if (!svg || !natural) return;
+    scale = Math.min(4, Math.max(0.2, next));
+    svg.style.width = `${Math.round(natural * scale)}px`;
+    svg.style.maxWidth = 'none';
+    svg.style.height = 'auto';
+    percent.textContent = `${Math.round(scale * 100)}%`;
+  };
+  const fitScreen = () => {
+    if (!natural) return;
+    apply(Math.max(200, stage.clientWidth - 48) / natural);
+  };
+  zoomOut.onclick = () => apply(scale - 0.25);
+  zoomIn.onclick = () => apply(scale + 0.25);
+  fitScreenButton.onclick = fitScreen;
+  close.onclick = () => dialog.close();
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); dialog.close(); } });
+  dialog.addEventListener('close', () => { document.body.classList.remove('mermaid-viewer-open'); dialog.remove(); });
+
+  let pan: { x: number; y: number; left: number; top: number } | null = null;
+  stage.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    pan = { x: event.clientX, y: event.clientY, left: stage.scrollLeft, top: stage.scrollTop };
+    stage.setPointerCapture(event.pointerId);
+    stage.classList.add('mermaid-panning');
+  });
+  stage.addEventListener('pointermove', event => {
+    if (!pan) return;
+    stage.scrollLeft = pan.left - (event.clientX - pan.x);
+    stage.scrollTop = pan.top - (event.clientY - pan.y);
+  });
+  const endPan = () => { pan = null; stage.classList.remove('mermaid-panning'); };
+  stage.addEventListener('pointerup', endPan);
+  stage.addEventListener('pointercancel', endPan);
+
+  void mermaidSVG(read()).then(svg => {
+    stage.innerHTML = svg;
+    stage.classList.remove('mermaid-error');
+    const element = svgElement();
+    natural = Number(element?.getAttribute('width')) || Math.round(element?.getBoundingClientRect().width ?? 800);
+    fitScreen();
+  }).catch(error => {
+    stage.textContent = `Mermaid 图表暂时无法渲染：${(error as Error).message}`;
+    stage.classList.add('mermaid-error');
+  });
+}
+
 /** Diagram controls stay outside ProseMirror's contentDOM. Source remains canonical. */
 export function mermaidPreview(shell: HTMLElement, read: () => string, editable: boolean, initiallyEditing = false) {
   const canvas = document.createElement('div');
@@ -133,18 +221,9 @@ export function mermaidPreview(shell: HTMLElement, read: () => string, editable:
   controls.className = 'mermaid-controls';
   controls.contentEditable = 'false';
   if (editable) controls.style.left = '100px';
-  const fit = document.createElement('button');
-  fit.type = 'button'; fit.textContent = '适应宽度'; fit.setAttribute('aria-pressed', 'false');
-  fit.onmousedown = event => event.preventDefault();
-  fit.onclick = event => {
-    event.preventDefault(); event.stopPropagation();
-    const next = !canvas.classList.contains('mermaid-fit');
-    canvas.classList.toggle('mermaid-fit', next);
-    fit.setAttribute('aria-pressed', String(next));
-    fit.textContent = next ? '原始大小' : '适应宽度';
-    canvas.scrollLeft = 0;
-  };
-  controls.append(fit);
+  const view = viewerButton('全屏查看');
+  view.onclick = event => { event.preventDefault(); event.stopPropagation(); openMermaidViewer(read); };
+  controls.append(view);
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = 'mermaid-source-toggle';
@@ -170,21 +249,6 @@ export function mermaidPreview(shell: HTMLElement, read: () => string, editable:
       }
     }
   }
-  let pan: { x: number; y: number; left: number; top: number } | null = null;
-  canvas.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || canvas.scrollWidth <= canvas.clientWidth + 2) return;
-    pan = { x: event.clientX, y: event.clientY, left: canvas.scrollLeft, top: canvas.scrollTop };
-    canvas.setPointerCapture(event.pointerId);
-    canvas.classList.add('mermaid-panning');
-  });
-  canvas.addEventListener('pointermove', event => {
-    if (!pan) return;
-    canvas.scrollLeft = pan.left - (event.clientX - pan.x);
-    canvas.scrollTop = pan.top - (event.clientY - pan.y);
-  });
-  const endPan = () => { pan = null; canvas.classList.remove('mermaid-panning'); };
-  canvas.addEventListener('pointerup', endPan);
-  canvas.addEventListener('pointercancel', endPan);
   const refresh = () => { clearTimeout(timer); timer = setTimeout(() => { void render(); }, 180); };
   toggle.onmousedown = event => event.preventDefault();
   toggle.onclick = event => {

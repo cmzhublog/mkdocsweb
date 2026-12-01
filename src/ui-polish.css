@@ -173,20 +173,33 @@ button:disabled { opacity:.5; }
 /* Mermaid diagrams mirror the Flow layout contract: source stays canonical. */
 #app .mermaid-diagram { position:relative; min-height:96px; }
 #app .mermaid-diagram:not(.mermaid-editing)>pre,#app pre.mermaid-diagram>code { display:none!important; }
-#app .mermaid-canvas { padding:52px 18px 20px; cursor:grab; user-select:none; overflow:auto; max-height:68vh; overscroll-behavior:contain; scrollbar-width:thin; white-space:normal; font:13px/1.7 system-ui; color:var(--muted); }
+#app .mermaid-canvas { padding:52px 18px 20px; overflow:hidden; white-space:normal; font:13px/1.7 system-ui; color:var(--muted); }
 #app pre.mermaid-diagram .mermaid-canvas { padding:4px 0 0; }
 #app .mermaid-editing>.mermaid-canvas { display:none; }
 #app .mermaid-source-toggle { position:absolute; left:12px; top:9px; height:32px; padding:0 8px; color:var(--muted); font:12px/32px system-ui; border:1px solid var(--line); border-radius:5px; background:var(--paper); }
 #app .mermaid-source-toggle:hover { color:var(--green); background:var(--green-soft); }
 #app .mermaid-error { color:var(--ui-danger); overflow-wrap:anywhere; }
-#app .mermaid-canvas>svg { display:block; max-width:none; height:auto; margin:0 auto; }
-#app .mermaid-canvas.mermaid-fit>svg { width:100%!important; max-width:100%!important; height:auto!important; }
-#app .mermaid-canvas.mermaid-panning { cursor:grabbing; }
+/* Fill the writing column like Flow: the whole diagram stays visible, no horizontal scroll. */
+#app .mermaid-canvas>svg { display:block; width:100%; max-width:100%; height:auto; margin:0 auto; }
 #app .mermaid-controls { position:absolute; top:9px; left:12px; display:flex; gap:6px; z-index:3; }
 #app .mermaid-controls button { height:28px; padding:0 10px; font:12px/26px system-ui; color:var(--muted); border:1px solid var(--line); border-radius:5px; background:var(--paper); }
-#app .mermaid-controls button:hover,#app .mermaid-controls button[aria-pressed=true] { color:var(--green); background:var(--green-soft); }
+#app .mermaid-controls button:hover { color:var(--green); background:var(--green-soft); }
 #app .mermaid-editing>.mermaid-controls { display:none; }
-@media print { #app .mermaid-source-toggle,#app .mermaid-controls { display:none!important; } #app .mermaid-canvas { padding-top:20px; overflow:visible; max-height:none; } #app .mermaid-canvas svg { min-width:0!important; max-width:100%!important; } }
+/* Full-screen viewer: natural size with zoom and drag-to-pan. */
+.mermaid-viewer { width:min(96vw,1500px); max-width:none; height:88vh; padding:0; border:1px solid var(--line); border-radius:12px; background:var(--paper); color:var(--ink); display:flex; flex-direction:column; overflow:hidden; }
+.mermaid-viewer::backdrop { background:#0006; backdrop-filter:blur(2px); }
+.mermaid-viewer-bar { display:flex; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid var(--line); font-size:13px; }
+.mermaid-viewer-spacer { flex:1; }
+.mermaid-viewer-bar button { height:30px; padding:0 10px; font:12px/28px system-ui; color:var(--muted); border:1px solid var(--line); border-radius:5px; background:var(--paper); }
+.mermaid-viewer-bar button:hover { color:var(--green); background:var(--green-soft); }
+.mermaid-viewer-zoom { min-width:48px; text-align:center; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.mermaid-viewer-canvas { flex:1; min-height:0; overflow:auto; padding:24px; cursor:grab; user-select:none; overscroll-behavior:contain; }
+.mermaid-viewer-canvas.mermaid-panning { cursor:grabbing; }
+.mermaid-viewer-canvas>svg { display:block; margin:0 auto; max-width:none; }
+.mermaid-viewer-canvas.mermaid-error { color:var(--ui-danger); overflow-wrap:anywhere; }
+body.mermaid-viewer-open { overflow:hidden; }
+@media print { .mermaid-viewer { display:none!important; } }
+@media print { #app .mermaid-source-toggle,#app .mermaid-controls { display:none!important; } #app .mermaid-canvas { padding-top:20px; overflow:visible; } #app .mermaid-canvas svg { min-width:0!important; max-width:100%!important; } }
 
 /* Unified Git review: file status plus old/new line numbers and exact +/- rows. */
 :root { --diff-add-bg:#e9f5ec; --diff-add-ink:#226238; --diff-delete-bg:#fbeceb; --diff-delete-ink:#a42b25; --diff-modify:#936111; --diff-hunk-bg:#eef2fb; }
