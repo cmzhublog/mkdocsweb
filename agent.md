@@ -1,12 +1,12 @@
 # MkDocs Web 项目上下文与后续开发指南
 
-> 更新日期：2026-11-28。本文是已有需求、实现和开发约定的交接摘要，供后续开发者或 Agent 阅读。以仓库实际代码、配置及用户最新指令为准；不要把历史运行状态当作当前状态。
+> 更新日期：2026-12-01。本文是已有需求、实现和开发约定的交接摘要，供后续开发者或 Agent 阅读。以仓库实际代码、配置及用户最新指令为准；不要把历史运行状态当作当前状态。
 
 ## 当前功能与阅读顺序（2026-11-28 汇总）
 
 - 登录后直接进入管理中心，统一访问 mkdocsme、GitHub 文档、应用 AI 助手、Jenkins 只读控制台与账号管理。Jenkins 与用户管理仅限平台管理员。
 - DeepSeek 已接入应用级 AI，支持问答、操作文档与工作记录生成；来源包含应用概况、当前用户文档、仓库与当前管理员的 Jenkins 查询快照。Jenkins MCP 客户端现已实现，AI 使用用户选择的查询快照分析，尚不支持模型自动调用工具或执行 Jenkins 写操作。
-- 新增 `mermaid` 代码块渲染：懒加载官方 Mermaid，严格模式加 DOMPurify 清洗，支持源码切换、深浅主题与 HTML 导出内联 SVG；与 `flow`/`flowchart` 并列且互不混用（2026-12-01，见文末）。
+- 新增 `mermaid` 代码块渲染：懒加载官方 Mermaid，严格模式加 DOMPurify 清洗，支持源码切换、深浅主题、全屏缩放查看与 HTML 导出内联 SVG；内嵌填满写作宽度、无横向滚动，与 `flow`/`flowchart` 并列且互不混用（2026-12-01，见文末）。
 - 文档删除后刷新恢复的问题已修复：销毁编辑器前还原共享工具栏，并等待服务器保存成功。保留既有隔离、加密与版本冲突保护。
 - Docker Compose 与 Kubernetes 部署流程、数据库和首个管理员初始化、备份与迁移见 `docs/DEPLOYMENT.md`；Jenkins MCP 构建、部署及接入见 `docs/JENKINS.md`。
 - 本机平台地址为 `http://localhost:8080/`；Jenkins 入口为 `http://localhost:8080/?app=jenkins`。独立 MCP 已通过 Compose 启动，本机地址 `http://127.0.0.1:18000/mcp`，平台容器应使用 `http://jenkins-mcp:8000/mcp`。这些是已验证的历史状态，后续操作仍需检查服务是否运行。
@@ -434,7 +434,7 @@ git diff --check
 - 懒加载 `mermaid@11.17.2`，只有文档出现 Mermaid 块时下载。顶层配置 `htmlLabels:false` 关闭 HTML 标签，避免 `foreignObject`。内嵌显示与 Flow 一致：SVG 宽度 100% 填满写作区、不出现横向滚动；大图整图可见但文字等比缩小。新增“全屏查看”对话框，按屏幕自适应初始比例，支持 −/+ 缩放（20%–400%）、适应屏幕、拖拽平移，Esc 或“关闭”退出；打开时锁定页面滚动并恢复焦点。
 - 渲染使用 `securityLevel:'strict'`，再经 DOMPurify（SVG profile）清洗：禁止 `a`、`image`、`foreignObject`、`script`、动画标签、`href` 与事件属性。Mermaid 主题样式只保留作用于当前 SVG id 的规则，含 `url()`、`@import`、`expression` 的规则丢弃。源码上限 30,000 字符或 500 行，渲染结果上限 2 MB。
 - 复制、保存、Git 提交和 Markdown 导出保留原始 Mermaid 源码；HTML 导出把代码块替换为内联 SVG；切换深浅主题时重新渲染。
-- 新增 `tests/mermaid-source.test.ts` 覆盖图表类型、frontmatter/init 指令、空内容与超限。前端 69 项测试与生产构建通过。
+- 新增 `tests/mermaid-source.test.ts` 覆盖图表类型、frontmatter/init 指令、空内容、超限与粘贴容错，前端 70 项测试与生产构建通过。
 - 隔离 Compose 实例加无头浏览器验证：flowchart 与时序图渲染、源码往返、深色主题、390px 无横向溢出、Markdown 预览渲染、错误提示保留源码；恶意标签未生成 `img`、`script`、`a`、`href` 或 `foreignObject`。未逐一验证全部 Mermaid 图类型（例如 block、架构图）关闭 HTML 标签后的外观。
 - 2026-12-01 修复：块内首行若是粘贴产生的标题、`mermaid` 语言行、包裹围栏或零宽字符，渲染前会先修复，保存的源码保持不变；仍无法识别时错误信息会显示检测到的首行。新增测试覆盖这些情况，前端 70 项测试通过。
 - README 的“暂不包含 Mermaid”边界已同步更新；本机 Compose 服务随后重建部署。
@@ -446,3 +446,18 @@ git diff --check
 - 实测：`mermaid.core` 623 KB → 145 KB，编辑器 709 KB → 222 KB；`/assets/` 返回 immutable 与 `Content-Encoding: gzip`，`/` 与 `/api/auth/session` 仍为 `no-store`。
 - 新增 `backend/static_test.go` 覆盖压缩内容一致性、immutable 缓存、无 gzip 客户端与 index 的 no-store。带 race 的 PostgreSQL 临时 schema 后端全套测试通过（67.8 秒）。
 - 已重建并部署本机 Compose 服务，应用与数据库健康；浏览器首次进入需重新下载一次，之后命中磁盘缓存。
+
+### 本轮 Mermaid 与静态资源改动汇总（2026-12-01）
+
+| 提交 | 内容 |
+| --- | --- |
+| `9412dd9` | 新增 `mermaid` 围栏渲染：懒加载 `mermaid@11.17.2`、严格模式加 DOMPurify、主题样式按 SVG id 过滤、源码切换、HTML 导出内联 SVG |
+| `ec5174c` | `/assets/` 使用一年 `immutable` 缓存并按需 gzip；`index.html` 与 API 保持 `no-store`；新增 `backend/static_test.go` |
+| `86cc8c7` | Mermaid 首行容错：自动跳过标题行、`mermaid` 语言行、包裹围栏与零宽字符；无法识别时报错显示检测到的首行 |
+| `309336d` | 图表先改为固定原始尺寸、图内滚动与拖拽；该内嵌显示后被下一提交按用户要求替换，固定尺寸能力保留在全屏查看中 |
+| `6c5463e` | 内嵌显示改为与 Flow 一致：填满写作宽度、无横向滚动；新增“全屏查看”对话框（适应屏幕、−/+ 缩放 20%–400%、拖拽平移、Esc/关闭退出） |
+
+- 最终行为：内嵌整图可见、大图文字等比缩小；需要看清细节时点“全屏查看”放大，源码保持不变，复制/保存/Git/Markdown 导出仍是原始 Mermaid 源码。
+- 验证：前端 70 项测试与生产构建通过；后端带 race 的 PostgreSQL 临时 schema 全套测试通过（含静态资源压缩与缓存测试）；隔离实例浏览器实测内嵌 810px 画布中图宽 774px、无溢出，全屏 41% 适应后放大到 66% 可滚动，拖拽位移 150px，Esc 关闭并恢复页面滚动，390px 下无页面横向溢出。
+- 已用 Compose 重建部署本机服务，`app`、`db` 健康，`/healthz`、`/readyz` 返回 200；本轮只涉及前端显示与后端静态服务，无数据库迁移、未改动用户数据与密钥。
+- 以上 5 个提交连同本次文档更新已推送到 `origin/main`。
