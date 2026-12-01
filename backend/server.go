@@ -1,6 +1,7 @@
 package main
 
 import (
+	"compress/gzip"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
@@ -258,7 +259,71 @@ func (a *App) static(w http.ResponseWriter, r *http.Request) {
 	if path == "/" {
 		path = "/index.html"
 	}
-	http.ServeFile(w, r, filepath.Join(a.cfg.StaticDir, filepath.FromSlash(path)))
+	// Hashed build assets can be cached for a year; index and favicon must be
+	// revalidated so a deploy is picked up on the next refresh.
+	w.Header().Set("Cache-Control", "no-store")
+	if strings.HasPrefix(path, "/assets/") {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	}
+	target := filepath.Join(a.cfg.StaticDir, filepath.FromSlash(path))
+	if !compressibleStatic(path) {
+		http.ServeFile(w, r, target)
+		return
+	}
+	w.Header().Add("Vary", "Accept-Encoding")
+	if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		http.ServeFile(w, r, target)
+		return
+	}
+	gz := &gzipResponseWriter{ResponseWriter: w, writer: gzip.NewWriter(w)}
+	defer gz.Close()
+	http.ServeFile(gz, r, target)
+}
+
+// gzipResponseWriter compresses only full 200 responses; 304s must stay empty.
+type gzipResponseWriter struct {
+	http.ResponseWriter
+	writer      *gzip.Writer
+	wroteHeader bool
+	compress    bool
+}
+
+func (g *gzipResponseWriter) WriteHeader(code int) {
+	if g.wroteHeader {
+		return
+	}
+	g.wroteHeader = true
+	if code == 200 {
+		g.compress = true
+		g.Header().Del("Content-Length")
+		g.Header().Set("Content-Encoding", "gzip")
+	}
+	g.ResponseWriter.WriteHeader(code)
+}
+
+func (g *gzipResponseWriter) Write(b []byte) (int, error) {
+	if !g.wroteHeader {
+		g.WriteHeader(200)
+	}
+	if !g.compress {
+		return g.ResponseWriter.Write(b)
+	}
+	return g.writer.Write(b)
+}
+
+func (g *gzipResponseWriter) Close() error {
+	if !g.compress {
+		return nil
+	}
+	return g.writer.Close()
+}
+
+func compressibleStatic(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".js", ".css", ".html", ".svg", ".json", ".txt", ".map":
+		return true
+	}
+	return false
 }
 func (a *App) authenticate(r *http.Request) (u User, s Session, key string, err error) {
 	c, e := r.Cookie(a.sessionCookieName())

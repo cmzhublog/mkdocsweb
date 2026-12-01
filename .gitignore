@@ -16,3 +16,6 @@ backend/mkdocsweb
 backups/
 
 .deploy/
+
+.buildx-tmp/
+.npm-cache/

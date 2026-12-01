@@ -437,3 +437,11 @@ git diff --check
 - 新增 `tests/mermaid-source.test.ts` 覆盖图表类型、frontmatter/init 指令、空内容与超限。前端 69 项测试与生产构建通过。
 - 隔离 Compose 实例加无头浏览器验证：flowchart 与时序图渲染、源码往返、深色主题、390px 无横向溢出、Markdown 预览渲染、错误提示保留源码；恶意标签未生成 `img`、`script`、`a`、`href` 或 `foreignObject`。未逐一验证全部 Mermaid 图类型（例如 block、架构图）关闭 HTML 标签后的外观。
 - README 的“暂不包含 Mermaid”边界已同步更新；本机 Compose 服务随后重建部署。
+
+### 静态资源压缩与缓存（2026-12-01）
+
+- 用户反馈 Mermaid 首次加载慢。排查发现 `ServeHTTP` 对所有响应统一设置 `Cache-Control: no-store`，构建产物也因此在每次刷新和进入编辑器时重新下载；同时 Go 静态服务没有压缩，Mermaid 首次渲染需传输 `mermaid.core` 623 KB、`mermaid-parser.core` 677 KB，加上编辑器 709 KB。
+- `backend/server.go` 的静态处理改为：路径以 `/assets/` 开头时使用 `public, max-age=31536000, immutable`；`index.html`、`favicon.svg` 与 API 保持 `no-store`。文本类静态资源（js/css/html/svg/json/txt/map）在客户端接受 gzip 时压缩，并设置 `Vary: Accept-Encoding`；304 等非 200 响应不写压缩头，HEAD 与 Range 行为不受影响。
+- 实测：`mermaid.core` 623 KB → 145 KB，编辑器 709 KB → 222 KB；`/assets/` 返回 immutable 与 `Content-Encoding: gzip`，`/` 与 `/api/auth/session` 仍为 `no-store`。
+- 新增 `backend/static_test.go` 覆盖压缩内容一致性、immutable 缓存、无 gzip 客户端与 index 的 no-store。带 race 的 PostgreSQL 临时 schema 后端全套测试通过（67.8 秒）。
+- 已重建并部署本机 Compose 服务，应用与数据库健康；浏览器首次进入需重新下载一次，之后命中磁盘缓存。
