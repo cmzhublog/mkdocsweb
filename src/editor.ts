@@ -22,6 +22,8 @@ import { createEditorToolbar } from './editor-toolbar';
 import { codeBlocks, previewCodeCopy } from './code-blocks';
 import { flowSVG } from './flow-diagrams';
 import { isFlowLanguage } from './flow-source';
+import { mermaidSVG } from './mermaid-diagrams';
+import { isMermaidLanguage } from './mermaid-source';
 import './style.css';
 import './ui-polish.css';
 
@@ -259,10 +261,12 @@ async function exportNote(format: string) {
   if (format === 'print') { if (sourceMode) $('#source-toggle').click(); window.print(); return; }
   if (format === 'md') download(active().content, `${filename(active().title)}.md`, 'text/markdown;charset=utf-8');
   else { const fragment = document.createElement('div'); fragment.innerHTML = DOMPurify.sanitize(editor.getHTML());
-    fragment.querySelectorAll('.code-copy, .flow-source-toggle, .flow-canvas').forEach(control => control.remove());
+    fragment.querySelectorAll('.code-copy, .flow-source-toggle, .flow-canvas, .mermaid-source-toggle, .mermaid-canvas').forEach(control => control.remove());
     try {
       for (const code of fragment.querySelectorAll('pre > code[data-language]')) {
-        if (isFlowLanguage(code.getAttribute('data-language') ?? '')) { const diagram = document.createElement('div'); diagram.style.overflowX = 'auto'; diagram.innerHTML = await flowSVG(code.textContent ?? ''); code.parentElement!.replaceWith(diagram); }
+        const language = code.getAttribute('data-language') ?? '';
+        if (isMermaidLanguage(language)) { const diagram = document.createElement('div'); diagram.style.overflowX = 'auto'; diagram.innerHTML = await mermaidSVG(code.textContent ?? ''); code.parentElement!.replaceWith(diagram); }
+        else if (isFlowLanguage(language)) { const diagram = document.createElement('div'); diagram.style.overflowX = 'auto'; diagram.innerHTML = await flowSVG(code.textContent ?? ''); code.parentElement!.replaceWith(diagram); }
       }
       for (const image of fragment.querySelectorAll('img')) {
         const src = image.getAttribute('src') ?? '';

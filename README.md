@@ -14,6 +14,7 @@
 - 直接输入 Markdown 自动排版：标题、代码、加粗、斜体、列表、引用等
 - 标题、加粗、斜体、引用、列表、任务列表、表格、链接、代码块
 - `flow` / `flowchart` 代码块渲染流程图，支持源码编辑、复制、主题适配和 HTML 图形导出
+- `mermaid` 代码块渲染 Mermaid 图表（流程图、时序图、类图、甘特图等），支持源码切换、深浅主题、安全清洗和 HTML 导出
 - 多文档创建、重命名、删除与全文搜索
 - 精简文件夹树、嵌套目录、折叠展开、目录导入和拖动整理
 - 账号内自动保存、刷新恢复、版本冲突保护和保存失败提示
@@ -230,7 +231,7 @@ go vet ./...
 
 文档由 Go 后端保存，浏览器不会将新文档或令牌写入 localStorage。网络断开或版本冲突时，页面显示未保存并暂停自动保存；请导出备份后刷新，避免关闭页面丢失内存中的改动。新版本不会把旧浏览器文档自动归属于任意登录用户；升级前请在旧版导出 JSON，登录目标账号后使用「导出 → 恢复文档备份」迁移，再清理旧来源的浏览器站点数据。旧 localStorage 不会被静默删除。
 
-首版支持常用 GFM 语法；暂不包含数学公式、Mermaid、实时协作。Markdown 与富文本转换可能规范化空白、列表等原始格式，复杂嵌入 HTML 不保证无损往返。PDF 通过浏览器打印生成。
+首版支持常用 GFM 语法；暂不包含数学公式、实时协作。Markdown 与富文本转换可能规范化空白、列表等原始格式，复杂嵌入 HTML 不保证无损往返。PDF 通过浏览器打印生成。
 
 编辑器关闭 TOAST UI 使用统计。页面会通过本站接口自动保存文档至后端；文档中的外部图片和链接仍由浏览器访问。字体使用系统字体，无需第三方字体服务。
 
@@ -266,7 +267,7 @@ go vet ./...
 
 ## 技术与许可证
 
-Go + PostgreSQL + TypeScript + Vite + [TOAST UI Editor](https://github.com/nhn/tui.editor) + [DOMPurify](https://github.com/cure53/DOMPurify) + [Lucide](https://lucide.dev/)。本项目使用 MIT 许可证，依赖保留各自许可证。
+Go + PostgreSQL + TypeScript + Vite + [TOAST UI Editor](https://github.com/nhn/tui.editor) + [Mermaid](https://mermaid.js.org/) + [DOMPurify](https://github.com/cure53/DOMPurify) + [Lucide](https://lucide.dev/)。本项目使用 MIT 许可证，依赖保留各自许可证。
 
 TOAST UI Editor 当前 npm 版本已标记为不再维护，首版使用其成熟的 Markdown / 富文本编辑能力，并通过 npm overrides 将其旧 DOMPurify 依赖统一至当前修复版本。锁文件固定经过验证的依赖；后续升级前需复测中文输入、Markdown 往返与粘贴清洗，长期迭代建议迁移至持续维护的编辑器内核。
 
@@ -294,6 +295,22 @@ cond(no)->op
 
 流程图默认填满写作区宽度，不需要横向滑动。原方向放不下时自动改为纵向布局，窄屏进一步收紧或分行，让图形向下延伸；调整窗口、切换侧栏或专注模式后会重新布局。
 
+
+## Mermaid 图表
+
+使用 `mermaid` 代码围栏，支持 Mermaid 官方语法（`graph`、`flowchart`、`sequenceDiagram`、`classDiagram`、`stateDiagram`、`erDiagram`、`journey`、`gantt`、`pie`、`mindmap`、`timeline` 等）：
+
+```mermaid
+graph TD
+  A[开始] --> B{检查通过？}
+  B -->|是| C[结束]
+  B -->|否| D[修复后重试]
+  D --> B
+```
+
+即时编辑默认显示图表，点击“编辑源码”修改，再点击“预览图表”恢复；Markdown 预览同样显示图形，源码模式保持原文。复制按钮复制原始 Mermaid 源码；保存、Git 提交和 Markdown 导出保留源码，HTML 导出转换为内联 SVG。图表随深浅主题重新渲染，按自然宽度显示、窄屏等比缩小，不产生横向滚动；语法错误时显示解析提示并保留源码。
+
+渲染使用 Mermaid 严格模式并经 DOMPurify 清洗：禁止脚本、外链、事件属性和 `foreignObject`，主题样式只保留作用于当前图表 id 的规则，`click` 交互与远程资源都不会执行。源码上限为 30,000 字符或 500 行，渲染结果上限 2 MB。与 `flow`/`flowchart` 语法互不混用。
 
 ### Git 更改差异预览
 

@@ -6,6 +6,7 @@
 
 - 登录后直接进入管理中心，统一访问 mkdocsme、GitHub 文档、应用 AI 助手、Jenkins 只读控制台与账号管理。Jenkins 与用户管理仅限平台管理员。
 - DeepSeek 已接入应用级 AI，支持问答、操作文档与工作记录生成；来源包含应用概况、当前用户文档、仓库与当前管理员的 Jenkins 查询快照。Jenkins MCP 客户端现已实现，AI 使用用户选择的查询快照分析，尚不支持模型自动调用工具或执行 Jenkins 写操作。
+- 新增 `mermaid` 代码块渲染：懒加载官方 Mermaid，严格模式加 DOMPurify 清洗，支持源码切换、深浅主题与 HTML 导出内联 SVG；与 `flow`/`flowchart` 并列且互不混用（2026-12-01，见文末）。
 - 文档删除后刷新恢复的问题已修复：销毁编辑器前还原共享工具栏，并等待服务器保存成功。保留既有隔离、加密与版本冲突保护。
 - Docker Compose 与 Kubernetes 部署流程、数据库和首个管理员初始化、备份与迁移见 `docs/DEPLOYMENT.md`；Jenkins MCP 构建、部署及接入见 `docs/JENKINS.md`。
 - 本机平台地址为 `http://localhost:8080/`；Jenkins 入口为 `http://localhost:8080/?app=jenkins`。独立 MCP 已通过 Compose 启动，本机地址 `http://127.0.0.1:18000/mcp`，平台容器应使用 `http://jenkins-mcp:8000/mcp`。这些是已验证的历史状态，后续操作仍需检查服务是否运行。
@@ -71,7 +72,7 @@
 - 保存、Git、Markdown 导出和复制保持原始流程图代码；HTML 导出转换成内联 SVG，打印显示当前图形。
 - 渲染结果用 DOMPurify 清洗，禁用链接、外部图片及事件属性，只保留箭头所需的本地 SVG 引用；源码大小与节点数量有保护上限。
 - 错误时显示提示并保留源码。语法中的独立文本行是前一节点的续行，不静默删改；例如样例 `feat01` 会进入结束节点。
-- Mermaid 仍不包含在本次支持范围，不把 Mermaid 与 flowchart.js 语法混用。
+- Mermaid 在 2026-12-01 前不在支持范围；现已有独立 Mermaid 渲染器，两种语法仍各自解析、互不混用，见文末章节。
 
 ### 图片与 assets 目录
 
@@ -124,6 +125,7 @@
 | `src/markdown-shortcuts.ts` | Markdown 输入规则及回车转换 |
 | `src/code-highlighting.ts` | Prism 语言注册、安全代码高亮 |
 | `src/flow-source.ts`、`src/flow-layout.ts`、`src/flow-diagrams.ts` | Flow 语法检查、避障布局、安全 SVG 渲染及源码切换 |
+| `src/mermaid-source.ts`、`src/mermaid-diagrams.ts` | Mermaid 语法检查、懒加载渲染、样式清洗及源码切换 |
 | `src/code-blocks.ts` | 高亮插件适配、代码复制、预览控件及清理 |
 | `src/style.css`、`src/ui-polish.css` | 布局、字体、响应式、主题、语法色及界面视觉细节 |
 | `src/documents.ts`、`src/autosave.ts` | 工作区与目录模型、保存队列和冲突处理 |
@@ -184,7 +186,7 @@ git diff --check
 - 保持 DOMPurify 清洗和未知语言 HTML 转义；不要通过关闭清洗来解决样式问题。
 - 当前 TOAST UI 编辑器及官方插件已停止维护，依赖锁定于验证版本；DOMPurify 通过 npm overrides 统一。更换或升级内核前要验证中文输入、Markdown 往返与粘贴清洗。
 - 大纲、搜索和图片处理应继续尊重仓库懒加载，不重新引入逐篇下载的慢导入行为。
-- 现阶段暂不支持数学公式、Mermaid、实时协作及自动 Git 冲突合并。富文本转换会规范化部分 Markdown 格式，不保证复杂 HTML 无损往返。
+- 现阶段暂不支持数学公式、实时协作及自动 Git 冲突合并；Mermaid 已于 2026-12-01 支持，见文末。富文本转换会规范化部分 Markdown 格式，不保证复杂 HTML 无损往返。
 
 ## 最近完成与交接状态
 
@@ -425,3 +427,13 @@ git diff --check
 - 多文档切换后缓存编辑器实例增加但仅一个可见，隐藏实例不参与布局；富文本与源码切换、深色主题均正常。Flow 图形在桌面写作区内渲染为 774×739，未超出写作区左右边界，纵向布局、分支标签与结束节点显示正确。
 - 同步复核后端：`docker compose --profile test run --rm test` 在独立临时 schema 的 PostgreSQL 上以 `-race` 通过（约 57 秒），前端 67 项测试与生产构建通过；`docker compose up -d --build --wait app` 重建后应用与数据库健康，`/healthz`、`/readyz` 返回 200。
 - 本次仅追加交接记录与验证结果，未改动业务代码、密钥或用户数据。用户已删除 `mermaid-diagram.png`，工作区当前只剩未跟踪的 `mermaid-diagram.png.tgz`。
+
+### Mermaid 代码块渲染（2026-12-01）
+
+- 用户要求支持 Mermaid 语法。新增 `mermaid` 围栏，与 `flow`/`flowchart` 并列解析、互不混用；即时编辑默认显示图表，可切换源码编辑，Markdown 预览同样渲染，源码模式保持原文。
+- 懒加载 `mermaid@11.17.2`，只有文档出现 Mermaid 块时下载。顶层配置 `htmlLabels:false` 关闭 HTML 标签，避免 `foreignObject`；图表按自然宽度显示，窄屏等比缩小，不产生横向滚动。
+- 渲染使用 `securityLevel:'strict'`，再经 DOMPurify（SVG profile）清洗：禁止 `a`、`image`、`foreignObject`、`script`、动画标签、`href` 与事件属性。Mermaid 主题样式只保留作用于当前 SVG id 的规则，含 `url()`、`@import`、`expression` 的规则丢弃。源码上限 30,000 字符或 500 行，渲染结果上限 2 MB。
+- 复制、保存、Git 提交和 Markdown 导出保留原始 Mermaid 源码；HTML 导出把代码块替换为内联 SVG；切换深浅主题时重新渲染。
+- 新增 `tests/mermaid-source.test.ts` 覆盖图表类型、frontmatter/init 指令、空内容与超限。前端 69 项测试与生产构建通过。
+- 隔离 Compose 实例加无头浏览器验证：flowchart 与时序图渲染、源码往返、深色主题、390px 无横向溢出、Markdown 预览渲染、错误提示保留源码；恶意标签未生成 `img`、`script`、`a`、`href` 或 `foreignObject`。未逐一验证全部 Mermaid 图类型（例如 block、架构图）关闭 HTML 标签后的外观。
+- README 的“暂不包含 Mermaid”边界已同步更新；本机 Compose 服务随后重建部署。

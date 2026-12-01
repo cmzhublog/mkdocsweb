@@ -19,6 +19,7 @@
     "fflate": "^0.8.3",
     "flowchart.js": "^1.18.1",
     "lucide": "^0.468.0",
+    "mermaid": "^11.17.2",
     "prismjs": "^1.30.0",
     "prosemirror-history": "^1.5.2"
   },
