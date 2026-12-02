@@ -106,7 +106,7 @@ export function attachRepository(workspace: Workspace, snapshot: GitSnapshot): G
 }
 
 export interface SnapshotMergeOptions {
-  /** Paths whose local content must survive the pull. */
+  /** Paths whose local content or deletion must survive the pull. */
   keepLocal?: Set<string>;
   /** Paths deleted locally that must not be recreated from the remote tree. */
   skipCreate?: Set<string>;
@@ -131,6 +131,9 @@ export function applySnapshot(workspace: Workspace, repository: GitRepository, s
   });
   for (const file of files) {
     if (skipCreate.has(file.path)) continue;
+    // A protected path absent locally is a deletion, including the old side of
+    // a rename or move. Do not recreate its document or parent folders.
+    if (keepLocal.has(file.path) && !existing.has(file.path)) continue;
     const parts = file.path.split('/'); const name = parts.pop()!;
     const extension = name.match(/\.(md|markdown|txt)$/i)![0];
     const folderId = ensureFolderPath(workspace, parts, repository.rootFolderId);
