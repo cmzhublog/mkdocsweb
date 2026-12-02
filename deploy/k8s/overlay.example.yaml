@@ -15,6 +15,7 @@ configMapGenerator:
       - APP_ORIGIN=http://localhost:8080
       - ALLOW_HTTP=true
       - JENKINS_MCP_ALLOWED_ORIGINS=http://jenkins-mcp:8000
+      - K8S_MCP_ALLOWED_ORIGINS=http://k8s-mcp:8080
       - TRUSTED_PROXY_CIDR=
       - LISTEN_ADDR=0.0.0.0:8080
       - STATIC_DIR=/app/dist

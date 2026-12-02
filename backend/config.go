@@ -33,7 +33,7 @@ func databaseURL() string {
 }
 func transportConfig(origin, allow, proxy string) (Config, error) {
 	u, e := url.Parse(origin)
-	cfg := Config{HuaweiMCPToken: os.Getenv("HUAWEICLOUD_MCP_TOKEN"), HuaweiMCPOrigins: env("HUAWEICLOUD_MCP_ALLOWED_ORIGINS", "http://huaweicloud-mcp:9528"), Origin: origin, StaticDir: env("STATIC_DIR", "dist"), AllowHTTP: allow == "true", JenkinsMCPOrigins: env("JENKINS_MCP_ALLOWED_ORIGINS", "http://jenkins-mcp:8000")}
+	cfg := Config{K8sMCPOrigins: env("K8S_MCP_ALLOWED_ORIGINS", "http://k8s-mcp:8080"), HuaweiMCPToken: os.Getenv("HUAWEICLOUD_MCP_TOKEN"), HuaweiMCPOrigins: env("HUAWEICLOUD_MCP_ALLOWED_ORIGINS", "http://huaweicloud-mcp:9528"), Origin: origin, StaticDir: env("STATIC_DIR", "dist"), AllowHTTP: allow == "true", JenkinsMCPOrigins: env("JENKINS_MCP_ALLOWED_ORIGINS", "http://jenkins-mcp:8000")}
 	if e != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" || (u.Scheme != "https" && u.Scheme != "http") {
 		return cfg, errors.New("APP_ORIGIN must be an http(s) origin without a trailing slash")
 	}

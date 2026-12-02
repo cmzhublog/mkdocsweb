@@ -6,7 +6,7 @@ import './dashboard.css';
 
 const icon = (name: string) => `<i data-lucide="${name}" aria-hidden="true"></i>`;
 
-export function mountDashboard(session: Session, view: 'dashboard' | 'ai' | 'jenkins' | 'huaweicloud' = 'dashboard') {
+export function mountDashboard(session: Session, view: 'dashboard' | 'ai' | 'jenkins' | 'huaweicloud' | 'k8s' = 'dashboard') {
   const app = document.querySelector<HTMLElement>('#app')!;
   const ai = view === 'ai';
   const jenkins = view === 'jenkins';
@@ -23,6 +23,7 @@ export function mountDashboard(session: Session, view: 'dashboard' | 'ai' | 'jen
         <a class="dashboard-nav-item ${ai ? 'is-current' : ''}" href="${appURL('ai')}" ${ai ? 'aria-current="page"' : ''}>${icon('sparkles')}<span>应用 AI 助手</span></a>
         ${admin ? `<a class="dashboard-nav-item ${jenkins ? 'is-current' : ''}" href="${appURL('jenkins')}" ${jenkins ? 'aria-current="page"' : ''}>${icon('terminal-square')}<span>Jenkins 控制台</span></a>` : ''}
         ${admin ? `<a class="dashboard-nav-item ${view === 'huaweicloud' ? 'is-current' : ''}" href="${appURL('huaweicloud')}" ${view === 'huaweicloud' ? 'aria-current="page"' : ''}>${icon('cloud')}<span>华为云账单</span></a>` : ''}
+        ${admin ? `<a class="dashboard-nav-item ${view === 'k8s' ? 'is-current' : ''}" href="${appURL('k8s')}" ${view === 'k8s' ? 'aria-current="page"' : ''}>${icon('cloud')}<span>Kubernetes 故障查询</span></a>` : ''}
         <div class="dashboard-nav-divider"></div>
         <button class="dashboard-nav-item" data-account="password">${icon('user-round')}<span>账号设置</span></button>
         ${admin ? `<button class="dashboard-nav-item" data-account="users">${icon('users')}<span>用户管理</span></button>` : ''}
@@ -43,6 +44,7 @@ export function mountDashboard(session: Session, view: 'dashboard' | 'ai' | 'jen
           <a class="dashboard-repository" href="${appURL('ai')}"><span class="dashboard-app-icon">${icon('sparkles')}</span><div><h3>应用 AI 助手</h3><p>结合应用信息问答、分析工作事项，生成文档与记录。</p></div>${icon('arrow-up-right')}</a>
           ${admin ? `<a class="dashboard-repository" href="${appURL('jenkins')}"><span class="dashboard-app-icon">${icon('terminal-square')}</span><div><h3>Jenkins 控制台</h3><p>通过 MCP 查看任务、构建、日志和队列，交给 AI 分析。</p></div>${icon('arrow-up-right')}</a>` : ''}
           ${admin ? `<a class="dashboard-repository" href="${appURL('huaweicloud')}"><span class="dashboard-app-icon">${icon('cloud')}</span><div><h3>华为云账单</h3><p>按账号同步账单、查看费用统计，交给 AI 分析。</p></div>${icon('arrow-up-right')}</a>` : ''}
+          ${admin ? `<a class="dashboard-repository" href="${appURL('k8s')}"><span class="dashboard-app-icon">${icon('cloud')}</span><div><h3>Kubernetes 故障查询</h3><p>查看 Pod、告警事件、日志和工作负载状态，交给 AI 分析。</p></div>${icon('arrow-up-right')}</a>` : ''}
         </section>
         <section class="dashboard-settings" aria-labelledby="dashboard-settings-heading">
           <div class="dashboard-section-heading"><h2 id="dashboard-settings-heading">账号与管理</h2></div>

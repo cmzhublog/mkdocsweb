@@ -455,3 +455,5 @@ Compose 用 `docker compose down` 停止并保留命名卷；不要使用 `down 
 ### 本次验证记录
 
 已在 Docker Compose v2.30.3 与独立 kind v0.27.0 / Kubernetes v1.32.2 测试环境验证：全新数据库和普通角色初始化、首个管理员登录、文档保存读取、应用镜像升级后数据保留，以及 Compose 的 `pg_dump` 恢复到 Kubernetes 新库后，使用原账号和主密钥登录读取文档。Kustomize 使用 kubectl v1.32.3 渲染验证。另有 67 项前端测试、带 race 的后端隔离测试和配置幂等检查通过。未连接用户的远端生产集群；实际镜像仓库、Ingress/TLS、StorageClass 与高可用方案需要在目标环境验收。
+
+Kubernetes 故障查询是可选 MCP 模块，不是本平台部署所必需的 Kubernetes 权限。只读集群身份、Compose 服务及平台接入见 [KUBERNETES.md](KUBERNETES.md)。

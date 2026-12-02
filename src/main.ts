@@ -21,6 +21,7 @@ async function start(session: Session) {
   setSession(session);
   const route = readNavigation(location.search);
   if (route.view === 'huaweicloud') { const { mountHuaweiCloud } = await import('./huaweicloud'); mountDashboard(session, 'huaweicloud'); mountHuaweiCloud(session); return; }
+  if (route.view === 'k8s') { const { mountK8s } = await import('./k8s'); mountDashboard(session, 'k8s'); mountK8s(session); return; }
   if (route.view === 'jenkins') { const { mountJenkins } = await import('./jenkins'); mountDashboard(session, 'jenkins'); mountJenkins(session); return; }
   if (route.view === 'ai') { const { mountAI } = await import('./ai'); mountDashboard(session, 'ai'); mountAI(); return; }
   if (route.view === 'dashboard') { mountDashboard(session); return; }

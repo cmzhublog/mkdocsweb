@@ -180,7 +180,7 @@ func defaultAIContextProviders() []aiContextProvider {
 			}
 			return text.String(), nil
 		}},
-	}, jenkinsContextProvider(), cloudContextProvider())
+	}, jenkinsContextProvider(), k8sContextProvider(), cloudContextProvider())
 }
 func (a *App) resolveAIContext(ctx context.Context, u User, selections []aiContextSelection) (aiContextResult, error) {
 	result := aiContextResult{Sources: []string{}}

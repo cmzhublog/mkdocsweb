@@ -30,6 +30,7 @@ type Config struct {
 	TrustedProxy      netip.Prefix
 	AllowHTTP         bool
 	JenkinsMCPOrigins string
+	K8sMCPOrigins     string
 	HuaweiMCPOrigins  string
 	HuaweiMCPToken    string
 }
@@ -72,7 +73,7 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	if strings.HasPrefix(r.URL.Path, "/api/auth/") || strings.HasPrefix(r.URL.Path, "/api/admin/") {
 		limit = 16 << 10
 	}
-	if strings.HasPrefix(r.URL.Path, "/api/jenkins/") || strings.HasPrefix(r.URL.Path, "/api/huaweicloud/") {
+	if strings.HasPrefix(r.URL.Path, "/api/k8s/") || strings.HasPrefix(r.URL.Path, "/api/jenkins/") || strings.HasPrefix(r.URL.Path, "/api/huaweicloud/") {
 		limit = 64 << 10
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/ai/") {
@@ -192,6 +193,28 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		a.cloudAPI(w, r, u)
+	case strings.HasPrefix(r.URL.Path, "/api/k8s/"):
+		if u.Role != "admin" {
+			fail(w, 403, "K8s 控制台当前仅管理员可用")
+			return
+		}
+		switch {
+		case r.URL.Path == "/api/k8s/config":
+			a.k8sConfig(w, r, u)
+		case r.URL.Path == "/api/k8s/history" && r.Method == "GET":
+			history, err := a.k8sHistory(u.ID)
+			if err != nil {
+				fail(w, 500, "无法读取查询记录")
+				return
+			}
+			reply(w, 200, map[string]any{"history": history})
+		case r.URL.Path == "/api/k8s/tools" && r.Method == "GET":
+			a.k8sTools(w, r, u)
+		case r.URL.Path == "/api/k8s/call" && r.Method == "POST":
+			a.k8sCall(w, r, u)
+		default:
+			fail(w, 404, "接口不存在")
+		}
 	case strings.HasPrefix(r.URL.Path, "/api/jenkins/"):
 		if u.Role != "admin" {
 			fail(w, 403, "Jenkins 控制台当前仅管理员可用")

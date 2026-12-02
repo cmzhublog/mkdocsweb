@@ -95,3 +95,14 @@ printf 'different\n' > .deploy/k8s/secrets/master_key
 if ./scripts/setup-k8s.sh >/dev/null 2>&1; then echo 'Conflicting keys were accepted' >&2; exit 1; fi
 if K8S_NAMESPACE=INVALID ./scripts/setup-k8s.sh >/dev/null 2>&1; then echo 'Invalid namespace was accepted' >&2; exit 1; fi
 printf '%s\n' 'Deployment checks passed: Compose config, Kustomize render, repeat setup, preserved secrets/config, invalid-state rejection.'
+
+# Kubernetes companion rendering uses a disposable placeholder, never a real cluster.
+if [ -f "$repo_dir/compose.k8s.yaml" ]; then
+  cp "$repo_dir/compose.k8s.yaml" compose.k8s.yaml
+  printf 'apiVersion: v1\nkind: Config\nclusters: []\ncontexts: []\nusers: []\n' > .secrets/k8s_kubeconfig
+  docker compose -f compose.yaml -f compose.k8s.yaml --profile k8s config --quiet
+  mkdir -p .deploy/k8s-rbac-check
+  cp deploy/kubernetes-mcp/rbac.yaml .deploy/k8s-rbac-check/rbac.yaml
+  printf 'resources: [rbac.yaml]\n' > .deploy/k8s-rbac-check/kustomization.yaml
+  kubectl kustomize .deploy/k8s-rbac-check > /dev/null
+fi

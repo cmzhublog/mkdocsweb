@@ -487,3 +487,55 @@ git diff --check
 - `applySnapshot` 现在将 `keepLocal` 中本地不存在的路径视为保留删除，在创建文档及父目录前跳过；远端基线照常更新，“检查更改”继续保留删除或重命名/移动对应的新增与删除。发生冲突时明确选择远端仍可恢复文档，双方同时删除则合并为干净状态。
 - 新增 5 项回归测试，先验证删除、重命名和嵌套目录移动 3 个场景在旧实现中失败，再验证修复后通过；同时覆盖连续拉取、懒加载远端文件、保留文档 ID、冲突选远端和双方删除。全部 79 项前端测试、生产构建及 `git diff --check` 通过。此次不改后端和数据库，未通过真实仓库拉取或删除用户文档进行测试。
 - 已通过包含华为云覆盖配置的 Compose 重建部署应用，应用与数据库健康，保留现有数据库卷、主密钥和 MCP 服务；本次修复尚未提交或推送仓库。
+
+
+### Kubernetes 只读故障查询模块（2026-12-02）
+
+- 用户要求与 Jenkins 一样接入平台，当前只支持查询故障。新增管理员入口 `?app=k8s`、`src/k8s.ts`、`backend/k8s.go` 和 `/api/k8s/{config,tools,call,history}`；复用既有鉴权、CSRF、用户隔离、加密存储与 MCP HTTP 客户端，不改编辑器和数据库结构。
+- 平台白名单仅 5 项：pods_list_in_namespace、pods_get、pods_log、events_list、resources_list。每次要求 context，命名空间查询要求 namespace；资源类型限定 Deployment/StatefulSet/DaemonSet/ReplicaSet、Job/CronJob、Node/PVC，不开放 Secret、ConfigMap、exec、删除、重启、apply 或扩缩容。事件默认 Warning；列表每页默认 100/上限 200，日志默认 200/上限 2000，支持 previous 和 container。Node 忽略 namespace 且需要额外 RBAC；提供的 namespace Role 未授权 Node。
+- 每用户保存最近 10 条查询快照（含 context、namespace、参数、时间，最多 40000 字节）；AI 来源 `k8s` 支持选择多条、跳转预选和故障分析提示词，延续已有多轮上下文与意图纠正能力。失败查询不保存成功快照；没有自动监控、告警推送或自动修复。
+- 部署使用社区 containers/kubernetes-mcp-server v0.1.3，Dockerfile 固定上游摘要 `sha256:6347155616c49c78512114500688b50d275ddde7597b6a38cefe6f40a8c42c16`。新增 `compose.k8s.yaml`、`deploy/kubernetes-mcp/{Dockerfile,entrypoint.sh,config.toml,rbac.yaml}` 和 `docs/KUBERNETES.md`。MCP 仅内部网络无宿主机端口，启动时复制 0600 Secret 到 tmpfs，再降为 UID/GID 65532，验证有效 capability 为 0。
+- `K8S_MCP_ALLOWED_ORIGINS` 默认 `http://k8s-mcp:8080`。真实 `.secrets/k8s_kubeconfig` 尚未提供，因此未启动持久 Kubernetes MCP 或访问真实集群；镜像已构建，平台模块已部署。下一步由用户/集群管理员准备专用只读 kubeconfig（自包含 CA 与凭据，无外部路径/云认证插件），按文档启动 companion 并在平台填写 endpoint、context、namespace；不要把 kubeconfig/token 发聊天或提交仓库，不要使用 cluster-admin。
+- 固定版本在单 context 时 tools/list 不显示 context 字段，但实际处理器仍解析并校验它。实际调用错误 context 已确认返回 unknown target，不会回退默认集群；新增 `npm run test:k8s-mcp` 使用一次性假 kubeconfig 和 Docker 自动验证工具白名单、错误 context 与降权。没有执行任何真实集群操作或 AI 付费调用。
+- 验证：前端 79 项测试、TypeScript/生产构建、Go 全套 PostgreSQL 隔离 race 测试、go vet、上游容器集成测试、部署配置/RBAC 渲染及 diff check 通过。浏览器隔离数据验证保存连接、加载功能、Pod 状态、previous 日志、历史快照和 AI 预选链接，390px 页面无横向溢出。
+- 已保留华为云覆盖配置重建本机 app；app/db 健康，healthz/readyz 返回 200，既有 Jenkins/Huawei MCP 健康，数据卷与主密钥保留。本轮未提交或推送。
+
+
+### 转义 Markdown 链接兼容（2026-12-02）
+
+- 用户示例 `[参考链接 hami]\(https\://project-hami.io/zh/)&#x20;` 的外层左括号被转义，标准 Markdown 会显示为普通文字。新增 `src/escaped-links.ts`，在文档载入、外部内容替换、源码切换回即时编辑及 AI 结果预览时，将这种 HTTP(S) 链接转换为标准链接；支持右括号同时转义、多个链接和尾随空格实体。
+- 保留代码围栏（含引用/列表中的围栏）、缩进代码、行内代码和 HTML 片段；不转换图片、被转义的左方括号、不安全协议、无效 URL 或含用户名密码的 URL。不批量修改数据库或仓库文档；编辑器加载的兼容稿使用标准链接，之后编辑保存/导出会序列化为正常 Markdown。
+- 新增 5 项回归测试，覆盖给定示例、双侧括号转义、标准链接、代码保护、HTML/不安全地址、多链接、CRLF 和幂等性。前端共 84 项测试、TypeScript/生产构建及 diff check 通过；隔离页面实际验证即时编辑/预览均只产生一条正确的 hami 链接，代码内示例仍保持原文，源码切换与 HTML 导出正常。未访问外部目标、未修改用户文档。
+- 使用包含华为云覆盖配置的 Compose 重建本机 app，保留原有数据卷、密钥及其他 MCP。本轮未提交或推送，Kubernetes 模块改动继续保留在工作区。
+
+
+### 转义链接旧版保存格式补漏（2026-12-02）
+
+- 用户截图反馈仍显示 `[参考链接 hami](https://project-hami.io/zh/)` 普通文字。用旧版真实 TOAST UI 编辑器复现发现：原导入文本经过富文本 getMarkdown 保存后，会变成 `\[参考链接 hami\]\(https://project\-hami\.io/zh/\) `。上一轮仅识别外层左括号转义，明确排除了左方括号转义，因此漏掉此持久化格式。
+- `normalizeEscapedLinks` 现在兼容完整成对转义的方括号及括号，并解开 URL 中旧序列化器添加的标点转义。半边方括号转义、图片、代码片段、HTML 及不安全协议/凭据地址仍保留原行为。此前关于“被转义的左方括号均不转换”的描述，以本次成对转义格式兼容为准。
+- 新增真实旧版保存字符串回归测试，先确认旧实现失败，再修复通过。全部 85 项前端测试、生产构建、diff check 通过；隔离浏览器实际完成“旧版富文本保存 → 修复后重开 → 再次保存 → 再次重开”，最终源码为标准 Markdown 链接，DOM 中确有 href 为 `https://project-hami.io/zh/` 的链接。没有读取或修改真实用户文档。
+- 使用含华为云覆盖配置的 Compose 重建本机 app；保留原数据、主密钥及 MCP 服务。用户需刷新加载新版本，再重新打开文档。未提交或推送仓库。
+
+
+### 编辑器链接点击跳转（2026-12-02）
+
+- 用户反馈链接已渲染但点击不跳转。富文本 contenteditable 中的 anchor 需要显式激活，新增 `src/editor-links.ts` 并在每个编辑器宿主绑定/销毁事件；仅正文富文本和源码预览区域生效，不拦截工具栏或链接编辑弹窗。
+- 单击、Ctrl/Command 点击和鼠标中键在新标签页打开 HTTP(S) 目标，保留原文档标签页，使用 noopener/noreferrer 隔离新窗口；链接统一 target/rel。Alt/Option 与 Shift 点击沿用编辑/选区操作，拖选文字不打开网页，正文不写入额外标记；相对网页地址按 document.baseURI 解析，页内 # 锚点保留原生行为。拒绝 javascript/data/file 等协议、凭据 URL 及无效地址。
+- 新增 2 项 URL 安全和目标保持测试；全部 87 项前端测试、生产构建和 diff check 通过。隔离实际编辑器单击确实创建目标标签页（查询参数、fragment 均保留），目标页确认 opener 为 null，原编辑页面和 Markdown 正文保留；Alt 点击不新增标签。未访问外部目标或修改用户文档。
+- 已通过含华为云覆盖配置的 Compose 重建本机 app，保留数据、主密钥及既有 MCP 服务；用户刷新加载新版本后可直接点击链接。尚未提交或推送，之前的 Kubernetes 和转义链接修复继续保留在工作区。
+
+
+### 当前 Markdown 块源码编辑（2026-12-02）
+
+- 用户进一步要求类似 Typora：选中当前行显示原始内容，并明确覆盖链接、加粗等全部 Markdown 格式。新增 `src/active-line-source.ts` 插件与 `src/active-line-model.ts` 事务辅助；富文本光标进入有格式的段落/标题时，用可编辑 textarea 显示该块的 Markdown，离开后恢复富文本。普通无格式段落保持原生编辑；列表、引用、表格按完整 Markdown 块显示标记和分隔符，代码块继续沿用原有代码编辑/图表源码控件。
+- 源码借助共享、离屏的同版本 TOAST UI Editor 公共 setHTML/getMarkdown/setMarkdown/getHTML API 转换，使用当前 ProseMirror schema 解析和事务替换；不整篇 setMarkdown，邻近段落、格式和原生撤销链保留。支持修改链接地址、加粗/斜体/删除线/行内代码、标题、列表、引用、表格及在源码输入中拆分/合并多个段落。空源码保留空段落。解析或位置冲突时显示错误并保留输入草稿，不静默覆盖。
+- 源码输入层位于 ProseMirror 内容 DOM 外，原节点使用 decoration 暂时隐藏，层按正文滚动区域裁切并随滚动/尺寸调整；字体沿用当前块的实际计算字体。合成输入期间不转换，compositionend 后提交；Enter 提交后沿用原生回车，Escape 退出，边界上下键移到相邻块。显示层不会写进 Markdown/HTML 导出。
+- 为避免与单击进入源码冲突，富文本链接改为 Ctrl/Command + 单击或中键打开，源码预览仍可直接点击。快捷导航在 mousedown 捕获阶段处理，避免光标进入后 anchor 被源码层隐藏导致点击丢失；这一规则取代上一轮“富文本单击直接打开”。
+- 新增 4 项事务回归测试：邻段/链接地址/加粗保留与原生 undo、空段落、标题改变、跨段选区/代码块原生处理、无效范围拒绝、多段拆分与合并、列表引用选择范围。全部 91 项前端测试、生产构建和 diff check 通过。隔离实际编辑器验证显示所有行内标记、修改地址与加粗、标题回车、列表/引用/表格源码和表格修改、跨段拆分后保存、离开恢复渲染；Ctrl 点击实际创建正确目标标签页，单击进入源码。未读取或修改真实用户文档。
+- 已使用含华为云覆盖配置的 Compose 重建本机 app；保留数据、密钥和其他 MCP。用户刷新加载新版本即可使用；未提交或推送。
+
+
+### 本轮仓库提交范围（2026-12-02）
+
+- 按用户要求，将 Kubernetes 只读故障查询模块、转义链接兼容及旧版保存格式恢复、链接跳转和当前 Markdown 块源码编辑一并提交到 main 并推送到 origin。
+- 推送前获取远端，确认本地 HEAD 与 origin/main 一致；此前前端 91 项测试、生产构建、后端 race/vet、固定上游 MCP 隔离集成及部署渲染检查均已通过，本机平台健康。`.env`、`.secrets/`、`.deploy/` 与真实凭据继续忽略，不包含在提交中。

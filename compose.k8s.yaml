@@ -1,0 +1,28 @@
+# Optional companion. Supply a dedicated read-only kubeconfig before starting.
+services:
+  k8s-mcp:
+    profiles: [k8s]
+    image: mkdocsweb-k8s-mcp:local
+    build:
+      context: ./deploy/kubernetes-mcp
+    volumes:
+      - ./deploy/kubernetes-mcp/config.toml:/etc/kubernetes-mcp/config.toml:ro
+    secrets: [k8s_kubeconfig]
+    restart: unless-stopped
+    mem_limit: 512m
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETUID, SETGID]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/healthz]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks: [backend]
+    # No host ports. For remote access, use an authenticated TLS reverse proxy.
+secrets:
+  k8s_kubeconfig:
+    file: ./.secrets/k8s_kubeconfig

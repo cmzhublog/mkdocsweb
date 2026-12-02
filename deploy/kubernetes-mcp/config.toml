@@ -1,0 +1,18 @@
+port = "8080"
+read_only = true
+kubeconfig = "/tmp/k8s_kubeconfig"
+list_output = "table"
+toolsets = ["core"]
+enabled_tools = ["pods_list_in_namespace", "pods_get", "pods_log", "events_list", "resources_list"]
+max_backend_response_bytes = 1048576
+max_result_bytes = 524288
+
+[[denied_resources]]
+group = ""
+version = "v1"
+kind = "Secret"
+
+[[denied_resources]]
+group = ""
+version = "v1"
+kind = "ConfigMap"

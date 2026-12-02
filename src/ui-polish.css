@@ -273,3 +273,19 @@ body.mermaid-viewer-open { overflow:hidden; }
   #app #editor .toastui-editor-ww-container>.toastui-editor,
   #app #editor .toastui-editor-ww-container .toastui-editor-contents { height:100%; min-height:0; }
 }
+
+/* Links remain visibly interactive inside the rich editor. */
+.toastui-editor-ww-container .toastui-editor-contents a[href], .toastui-editor-md-preview a[href] { cursor:pointer; }
+
+/* Active paragraph source stays outside ProseMirror's observed content DOM. */
+.editor-instance { position:relative; }
+.active-source-original { visibility:hidden; }
+.active-line-source { position:absolute; z-index:5; display:block; resize:none; overflow:hidden; box-sizing:border-box; margin:0; padding:0 2px; border:0; border-radius:0; outline:1px solid var(--ui-accent-line); background:var(--paper); color:var(--ink); font:inherit; font-size:inherit; line-height:1.8; white-space:pre-wrap; overflow-wrap:anywhere; }
+.active-line-source[hidden], .active-line-source-error[hidden] { display:none; }
+.active-line-source-error { position:absolute; z-index:6; max-width:90%; padding:8px 12px; font-size:12px; background:var(--paper); color:var(--ink); border:1px solid var(--line); }
+
+.active-line-layer { position:absolute; z-index:5; overflow:hidden; pointer-events:none; }
+.active-line-layer[hidden] { display:none; }
+.active-line-source, .active-line-source-error { pointer-events:auto; }
+
+.active-source-extra { display:none; }

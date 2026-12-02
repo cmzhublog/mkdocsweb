@@ -1,3 +1,6 @@
+import { activeLineSource } from './active-line-source.ts';
+import { bindEditorLinks } from './editor-links.ts';
+import { normalizeEscapedLinks } from './escaped-links.ts';
 import { createID } from './ids.ts';
 import Editor from '@toast-ui/editor';
 import '@toast-ui/editor/dist/toastui-editor.css';
@@ -73,11 +76,12 @@ const editors = new Map<string, { instance: Editor; host: HTMLDivElement; toolba
 function makeEditor(content: string) {
   const noteId = workspace.activeId;
   const host = document.createElement('div'); host.className = 'editor-instance'; host.hidden = true; $('#editor').append(host);
-  const instance = new Editor({ el: host, height: '100%', initialEditType: sourceMode ? 'markdown' : 'wysiwyg', previewStyle: 'vertical', initialValue: content, language: 'zh-CN', usageStatistics: false, hideModeSwitch: true, theme, autofocus: false, plugins: [markdownShortcuts, clickToWrite, codeBlocks, documentImages(session.user.id, noteId, workspace)], placeholder: '直接输入 Markdown：## 完整标题后回车渲染标题，```javascript 后回车创建代码块…', toolbarItems: [['heading', 'bold', 'italic', 'strike'], ['hr', 'quote'], ['ul', 'ol', 'task'], ['table', 'link', 'image'], ['code', 'codeblock']], hooks: { addImageBlobHook: (blob, callback) => { uploadImage(noteId, blob, callback); } } });
+  const instance = new Editor({ el: host, height: '100%', initialEditType: sourceMode ? 'markdown' : 'wysiwyg', previewStyle: 'vertical', initialValue: normalizeEscapedLinks(content), linkAttributes: { target: '_blank', rel: 'noopener noreferrer' }, language: 'zh-CN', usageStatistics: false, hideModeSwitch: true, theme, autofocus: false, plugins: [activeLineSource, markdownShortcuts, clickToWrite, codeBlocks, documentImages(session.user.id, noteId, workspace)], placeholder: '直接输入 Markdown：## 完整标题后回车渲染标题，```javascript 后回车创建代码块…', toolbarItems: [['heading', 'bold', 'italic', 'strike'], ['hr', 'quote'], ['ul', 'ol', 'task'], ['table', 'link', 'image'], ['code', 'codeblock']], hooks: { addImageBlobHook: (blob, callback) => { uploadImage(noteId, blob, callback); } } });
   const stopCodeCopy = previewCodeCopy(host);
+  const stopLinks = bindEditorLinks(host);
   const toolbar = createEditorToolbar(host);
   const destroyEditor = instance.destroy.bind(instance);
-  instance.destroy = () => { stopCodeCopy(); toolbar.destroy(); destroyEditor(); };
+  instance.destroy = () => { stopLinks(); stopCodeCopy(); toolbar.destroy(); destroyEditor(); };
   editors.set(workspace.activeId, { instance, host, toolbar });
   return instance;
 }
@@ -230,7 +234,7 @@ async function selectNote(id: string, expandFolders = true) {
   loading = true;
   // Each opened note retains its own editor and undo history. Unopened notes have no editor.
   const existing = editors.get(id);
-  if (existing) { editor = existing.instance; if (needsContent) editor.setMarkdown(active().content, false); }
+  if (existing) { editor = existing.instance; if (needsContent) editor.setMarkdown(normalizeEscapedLinks(active().content), false); }
   else { editor = makeEditor(active().content); editor.on('change', onChange); }
   for (const [noteId, entry] of editors) {
     entry.host.hidden = noteId !== id;
@@ -270,7 +274,7 @@ async function syncWorkspace(): Promise<boolean> {
   else if (workspace.activeId !== previousActive) await selectNote(workspace.activeId);
   else {
     const note = active();
-    if (editor.getMarkdown() !== note.content) editor.setMarkdown(note.content, false);
+    if (editor.getMarkdown() !== note.content) editor.setMarkdown(normalizeEscapedLinks(note.content), false);
     $<HTMLInputElement>('#doc-title').value = note.title;
     $('#crumb-title').textContent = note.title || '未命名文档';
     document.title = `${note.title || '未命名文档'} · MkDocs Web`;
@@ -280,7 +284,7 @@ async function syncWorkspace(): Promise<boolean> {
     if (id === workspace.activeId) continue;
     const note = workspace.notes.find(item => item.id === id);
     if (!note) { entry.host.remove(); editors.delete(id); continue; }
-    if (entry.instance.getMarkdown() !== note.content) entry.instance.setMarkdown(note.content, false);
+    if (entry.instance.getMarkdown() !== note.content) entry.instance.setMarkdown(normalizeEscapedLinks(note.content), false);
   }
   return true;
 }
@@ -331,7 +335,7 @@ const gitPanel = createGitPanel(workspace, {
       loading = true;
       for (const [id, entry] of editors) {
         const note = workspace.notes.find(n => n.id === id);
-        if (note && !note.remote) entry.instance.setMarkdown(note.content, false);
+        if (note && !note.remote) entry.instance.setMarkdown(normalizeEscapedLinks(note.content), false);
       }
       loading = false;
     }
@@ -456,8 +460,8 @@ $<HTMLInputElement>('#directory-input').onchange = async event => {
   notify(imported ? `已按目录层级导入 ${imported} 份文档。` : '文件夹中未找到可导入的 Markdown 或 TXT 文档。');
   input.value = '';
 };
-$('#doc-title').oninput = () => { active().title = $<HTMLInputElement>('#doc-title').value; const previous = active().content; renameNoteImages(workspace, active()); if (active().content !== previous) { loading = true; editor.setMarkdown(active().content, false); loading = false; } active().updatedAt = Date.now(); $('#crumb-title').textContent = active().title || '未命名文档'; document.title = `${active().title || '未命名文档'} · MkDocs Web`; renderNotes(); persist(); };
-$('#source-toggle').onclick = () => { sourceMode = !sourceMode; editor.changeMode(sourceMode ? 'markdown' : 'wysiwyg', true); $('#source-toggle').setAttribute('aria-pressed', String(sourceMode)); $('#source-toggle span').textContent = sourceMode ? '即时编辑' : '源码模式'; };
+$('#doc-title').oninput = () => { active().title = $<HTMLInputElement>('#doc-title').value; const previous = active().content; renameNoteImages(workspace, active()); if (active().content !== previous) { loading = true; editor.setMarkdown(normalizeEscapedLinks(active().content), false); loading = false; } active().updatedAt = Date.now(); $('#crumb-title').textContent = active().title || '未命名文档'; document.title = `${active().title || '未命名文档'} · MkDocs Web`; renderNotes(); persist(); };
+$('#source-toggle').onclick = () => { if (sourceMode) { const markdown = editor.getMarkdown(); const compatible = normalizeEscapedLinks(markdown); if (compatible !== markdown) editor.setMarkdown(compatible, false); } sourceMode = !sourceMode; editor.changeMode(sourceMode ? 'markdown' : 'wysiwyg', true); $('#source-toggle').setAttribute('aria-pressed', String(sourceMode)); $('#source-toggle span').textContent = sourceMode ? '即时编辑' : '源码模式'; };
 $('#sidebar-toggle').onclick = () => document.body.classList.toggle(window.innerWidth <= 700 ? 'sidebar-open' : 'sidebar-hidden');
 $('#focus').onclick = () => { focusMode = !focusMode; document.body.classList.toggle('focus-mode', focusMode); $('#focus span').textContent = focusMode ? '退出专注' : '专注'; $('#focus').setAttribute('aria-pressed', String(focusMode)); };
 $('#theme').onclick = () => { theme = theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = theme; document.querySelectorAll('.toastui-editor-defaultUI, .editor-toolbar-mount').forEach(el => el.classList.toggle('toastui-editor-dark', theme === 'dark')); $('#theme').innerHTML = icon(theme === 'dark' ? 'sun' : 'moon'); $('#theme').setAttribute('aria-label', theme === 'dark' ? '切换浅色主题' : '切换深色主题'); refreshIcons(); workspace.settings = { ...workspace.settings, theme }; persist(); };

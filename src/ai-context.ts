@@ -74,7 +74,7 @@ export function createAIContext(root: HTMLElement, onChange: () => void) {
     if (pending) return;
     pending = true; updateDisabled(); status.textContent = '正在读取当前账号的应用来源…';
     try { const result = await api<{sources: ContextSource[]}>('/ai/context'); const previous = loaded ? selections() : undefined; const params = new URLSearchParams(location.search);
-      const initial = ['jenkins','huaweicloud'].includes(params.get('source') ?? '') && params.get('context') ? [{source:'application'}, {source:params.get('source')!,ids:[params.get('context')!]}] : undefined;
+      const initial = ['jenkins','huaweicloud','k8s'].includes(params.get('source') ?? '') && params.get('context') ? [{source:'application'}, {source:params.get('source')!,ids:[params.get('context')!]}] : undefined;
       render(result.sources, previous ?? initial); loaded = true; }
     catch (error) { status.textContent = `来源读取失败：${(error as Error).message}`; }
     finally { pending = false; updateDisabled(); }
