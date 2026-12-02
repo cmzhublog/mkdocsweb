@@ -134,3 +134,11 @@
 .toastui-editor-contents .code-copy { color:var(--muted)!important; background:var(--paper)!important; }
 .toastui-editor-contents .code-copy:hover { color:var(--green)!important; background:var(--green-soft)!important; }
 .toastui-editor-dark .toastui-editor-ww-code-block-highlighting:after { color:var(--muted); background-color:transparent; }
+
+.git-merge-dialog { width:min(720px,92vw); max-width:720px; }
+.git-merge-dialog h2 { font-size:18px; margin:0 0 10px; }
+.git-merge-list { display:flex; flex-direction:column; gap:8px; max-height:46vh; overflow:auto; margin:14px 0; }
+.git-merge-row { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:6px; font-size:12px; }
+.git-merge-path { flex:1; min-width:0; overflow-wrap:anywhere; }
+.git-merge-kinds { color:var(--muted); white-space:nowrap; }
+.git-merge-row select { padding:6px 8px; border:1px solid var(--line); border-radius:5px; background:var(--paper); color:var(--ink); }

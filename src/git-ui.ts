@@ -2,7 +2,7 @@ import { api } from './api';
 import { changeReview } from './git-diff-view';
 import { imageReference } from './images';
 import type { Workspace } from './documents';
-import { applySnapshot, attachRepository, GitHubClient, GitDocumentLoader, gitChanges, parseCloneUrl, repositoryFiles, repositoryPath } from './github';
+import { applySnapshot, attachRepository, GitHubClient, GitDocumentLoader, gitChanges, parseCloneUrl, planMerge, repositoryFiles, repositoryPath, type MergePlan } from './github';
 import type { GitChange, GitRepository } from './git-types';
 
 const esc = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -59,6 +59,30 @@ export function createGitPanel(workspace: Workspace, hooks: {
     list.replaceChildren(changeReview(repository, changes, sha => new GitHubClient(tokenFor(repository)).readFile(repository, sha)));
     dialog.querySelector<HTMLButtonElement>('#git-push')!.disabled = !changes.length;
   }
+  function askMerge(plan: MergePlan): Promise<Map<string, 'local' | 'remote'> | null> {
+    const kind = (value: string) => value === 'added' ? '新增' : value === 'deleted' ? '删除' : '修改';
+    return new Promise(resolve => {
+      const mergeDialog = document.createElement('dialog');
+      mergeDialog.className = 'git-merge-dialog';
+      mergeDialog.innerHTML = `<form method="dialog">
+        <h2>合并远端更新</h2>
+        <p class="git-help">以下文件在本地和远端都被修改。默认保留本地；选择“使用远端”会用远端内容覆盖本页。</p>
+        <div class="git-merge-list">${plan.conflicts.map(conflict => `<label class="git-merge-row"><span class="git-merge-path">${esc(conflict.path)}</span><span class="git-merge-kinds">本地${kind(conflict.local)} · 远端${kind(conflict.remote)}</span><select data-merge="${esc(conflict.path)}"><option value="local">保留本地</option><option value="remote">使用远端</option></select></label>`).join('')}</div>
+        <div class="dialog-actions"><button value="cancel">取消</button><button value="confirm" class="primary">应用合并</button></div>
+      </form>`;
+      document.body.append(mergeDialog);
+      mergeDialog.addEventListener('close', () => {
+        let result: Map<string, 'local' | 'remote'> | null = null;
+        if (mergeDialog.returnValue === 'confirm') {
+          result = new Map();
+          mergeDialog.querySelectorAll<HTMLSelectElement>('select[data-merge]').forEach(select => result!.set(select.dataset.merge!, select.value === 'remote' ? 'remote' : 'local'));
+        }
+        mergeDialog.remove();
+        resolve(result);
+      });
+      mergeDialog.showModal();
+    });
+  }
   function render() {
     reviewed = null;
     const repository = repo();
@@ -94,13 +118,43 @@ export function createGitPanel(workspace: Workspace, hooks: {
       dialog.querySelector<HTMLButtonElement>('#git-pull')!.onclick = () => run(async () => {
         await syncLatest();
         const repository = repo(); if (!repository) return;
-        if (gitChanges(workspace, repository).length) throw new Error('存在未提交的本地改动，已停止拉取。请先提交，或导出备份后手动合并。');
-        status('正在拉取最新版本…');
-        const snapshot = await new GitHubClient(tokenFor(repository)).clone(`https://github.com/${repository.owner}/${repository.repo}.git`, repository.branch);
-        if (gitChanges(workspace, repository).length) throw new Error('拉取期间文档发生了变化，本地内容未被覆盖。');
-        applySnapshot(workspace, repository, snapshot);
+        const client = new GitHubClient(tokenFor(repository));
+        const localChanges = gitChanges(workspace, repository);
+        status(localChanges.length ? '正在拉取，并与本地改动合并…' : '正在拉取最新版本…');
+        const snapshot = await client.clone(`https://github.com/${repository.owner}/${repository.repo}.git`, repository.branch);
+        if (!localChanges.length) {
+          if (gitChanges(workspace, repository).length) throw new Error('拉取期间文档发生了变化，本地内容未被覆盖。');
+          applySnapshot(workspace, repository, snapshot);
+          hooks.changed(undefined, repository.rootFolderId, true);
+          render(); status('已更新目录；已打开且未变更的文档继续使用缓存。');
+          return;
+        }
+        const plan = planMerge(workspace, repository, snapshot);
+        if (plan.conflicts.some(conflict => conflict.binary)) throw new Error('本地与远端同时修改了图片文件，暂不支持合并，请先提交或手动处理。');
+        let choices = new Map<string, 'local' | 'remote'>();
+        if (plan.conflicts.length) {
+          const answer = await askMerge(plan);
+          if (!answer) { status('已取消合并，本地内容未改变。'); return; }
+          choices = answer;
+        }
+        for (const conflict of plan.conflicts) {
+          if (choices.get(conflict.path) !== 'remote') continue;
+          const file = snapshot.files.find(item => item.path === conflict.path);
+          if (file && file.content === undefined) {
+            try { file.content = await client.readFile(repository, file.sha); } catch { /* keep lazy loading on open */ }
+          }
+        }
+        const keepLocal = new Set(plan.keepLocal);
+        const skipCreate = new Set<string>();
+        for (const conflict of plan.conflicts) {
+          if (choices.get(conflict.path) !== 'local') continue;
+          if (conflict.local === 'deleted') skipCreate.add(conflict.path);
+          else keepLocal.add(conflict.path);
+        }
+        applySnapshot(workspace, repository, snapshot, { keepLocal, skipCreate });
         hooks.changed(undefined, repository.rootFolderId, true);
-        render(); status('已更新目录；已打开且未变更的文档继续使用缓存。');
+        render();
+        status(`已合并：应用远端 ${plan.adopt.length} 项，保留本地 ${keepLocal.size} 项${plan.conflicts.length ? `，处理冲突 ${plan.conflicts.length} 项` : ''}。请检查更改后提交。`);
       });
       dialog.querySelector<HTMLButtonElement>('#git-push')!.onclick = () => run(async () => {
         await syncLatest();

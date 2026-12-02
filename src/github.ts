@@ -105,7 +105,16 @@ export function attachRepository(workspace: Workspace, snapshot: GitSnapshot): G
   return repository;
 }
 
-export function applySnapshot(workspace: Workspace, repository: GitRepository, snapshot: GitSnapshot): void {
+export interface SnapshotMergeOptions {
+  /** Paths whose local content must survive the pull. */
+  keepLocal?: Set<string>;
+  /** Paths deleted locally that must not be recreated from the remote tree. */
+  skipCreate?: Set<string>;
+}
+
+export function applySnapshot(workspace: Workspace, repository: GitRepository, snapshot: GitSnapshot, merge: SnapshotMergeOptions = {}): void {
+  const keepLocal = merge.keepLocal ?? new Set<string>();
+  const skipCreate = merge.skipCreate ?? new Set<string>();
   const oldFolders = new Set(workspace.folders.map(f => f.id));
   if (workspace.images) workspace.images = workspace.images.filter(a => a.remote?.repositoryId !== repository.id || snapshot.imageFiles?.some(f => f.path === a.remote!.path && f.sha === a.remote!.sha));
   const cached = new Map(repository.files.filter(f => f.sha && f.content !== undefined).map(f => [f.sha, f.content!]));
@@ -118,13 +127,15 @@ export function applySnapshot(workspace: Workspace, repository: GitRepository, s
   const currentPaths = new Set(files.map(f => f.path));
   workspace.notes = workspace.notes.filter(n => {
     const path = repositoryPath(workspace, repository, n);
-    return path === null || currentPaths.has(path);
+    return path === null || currentPaths.has(path) || keepLocal.has(path);
   });
   for (const file of files) {
+    if (skipCreate.has(file.path)) continue;
     const parts = file.path.split('/'); const name = parts.pop()!;
     const extension = name.match(/\.(md|markdown|txt)$/i)![0];
     const folderId = ensureFolderPath(workspace, parts, repository.rootFolderId);
     const old = existing.get(file.path);
+    if (old && keepLocal.has(file.path)) { old.updatedAt = Date.now(); continue; }
     const remote = file.content === undefined ? { repositoryId: repository.id, path: file.path, sha: file.sha } : undefined;
     if (old) { old.content = file.content ?? ''; old.remote = remote; old.updatedAt = Date.now(); }
     else workspace.notes.push({ id: createID(), title: name.slice(0, -extension.length), fileExtension: extension, content: file.content ?? '', remote, folderId, updatedAt: Date.now() });
@@ -135,6 +146,38 @@ export function applySnapshot(workspace: Workspace, repository: GitRepository, s
   repository.imageFiles = snapshot.imageFiles ?? [];
   repository.files = files; repository.allPaths = snapshot.allPaths;
   repository.headSha = snapshot.headSha; repository.treeSha = snapshot.treeSha;
+}
+
+export interface MergeConflict {
+  path: string;
+  local: 'added' | 'modified' | 'deleted';
+  remote: 'added' | 'modified' | 'deleted';
+  binary: boolean;
+}
+export interface MergePlan {
+  conflicts: MergeConflict[];
+  /** Local-only changes that survive the pull untouched. */
+  keepLocal: Set<string>;
+  /** Remote-only changes applied automatically. */
+  adopt: string[];
+}
+
+/** File-level three-way plan: independent edits merge, overlapping edits need a choice. */
+export function planMerge(workspace: Workspace, repository: GitRepository, snapshot: GitSnapshot): MergePlan {
+  const local = new Map(gitChanges(workspace, repository).map(change => [change.path, change] as const));
+  const base = new Map([...repository.files, ...(repository.imageFiles ?? [])].map(file => [file.path, file] as const));
+  const remote = new Map([...snapshot.files, ...(snapshot.imageFiles ?? [])].map(file => [file.path, file] as const));
+  const paths = new Set([...base.keys(), ...local.keys(), ...remote.keys()]);
+  const keepLocal = new Set<string>(); const adopt: string[] = []; const conflicts: MergeConflict[] = [];
+  for (const path of paths) {
+    const before = base.get(path), after = remote.get(path), change = local.get(path);
+    const remoteKind: 'added' | 'modified' | 'deleted' | null = !before ? (after ? 'added' : null) : !after ? 'deleted' : before.sha !== after.sha ? 'modified' : null;
+    if (!change) { if (remoteKind) adopt.push(path); continue; }
+    if (!remoteKind) { keepLocal.add(path); continue; }
+    if (change.kind === 'deleted' && remoteKind === 'deleted') continue;
+    conflicts.push({ path, local: change.kind, remote: remoteKind, binary: !isDocument(path) });
+  }
+  return { conflicts, keepLocal, adopt };
 }
 
 export class GitHubClient {
