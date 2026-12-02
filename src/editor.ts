@@ -13,7 +13,7 @@ import { createFileMenu } from './file-menu';
 import { createGitPanel } from './git-ui';
 import { WorkspaceSaver } from './autosave';
 import { accountPanel } from './account';
-import { sessionRedirecting, type Session } from './api';
+import { api, sessionRedirecting, type Session } from './api';
 import { appURL } from './navigation';
 import { createImageAsset, encodeImage, imageMime, imageReference, imageURL, markdownImagePath, renameNoteImages } from './images';
 import { documentImages } from './image-editor';
@@ -242,6 +242,48 @@ async function selectNote(id: string, expandFolders = true) {
   editor.changeMode(sourceMode ? 'markdown' : 'wysiwyg', true); editor.moveCursorToStart(false); loading = false;
   renderNotes(); renderStats(); renderOutline(); persist();
 }
+
+/** Adopt the server workspace when another page saved after this page loaded. */
+async function syncWorkspace(): Promise<boolean> {
+  await saver.flush();
+  const result = await api<{ revision: number; workspace: unknown }>('/workspace');
+  if (result.revision === saver.revision) return false;
+  const next = result.workspace === null ? null : parseWorkspace(JSON.stringify(result.workspace));
+  if (!next) throw new Error('服务器文档格式异常，已停止同步以保护本地数据。');
+  const previousActive = workspace.activeId;
+  const previousRepositories = new Map((workspace.repositories ?? []).map(r => [r.id, r]));
+  workspace.notes = next.notes;
+  workspace.folders = next.folders;
+  workspace.images = next.images;
+  workspace.settings = next.settings;
+  // Reuse repository objects so an open Git panel keeps a valid reference.
+  workspace.repositories = next.repositories?.map(repository => {
+    const existing = previousRepositories.get(repository.id);
+    if (!existing) return repository;
+    Object.assign(existing, repository);
+    return existing;
+  });
+  workspace.activeId = next.activeId;
+  saver.adopt(result.revision, workspace);
+  selectedFolderId = active().folderId ?? null;
+  if (!workspace.notes.some(note => note.id === previousActive)) await selectNote(workspace.activeId);
+  else if (workspace.activeId !== previousActive) await selectNote(workspace.activeId);
+  else {
+    const note = active();
+    if (editor.getMarkdown() !== note.content) editor.setMarkdown(note.content, false);
+    $<HTMLInputElement>('#doc-title').value = note.title;
+    $('#crumb-title').textContent = note.title || '未命名文档';
+    document.title = `${note.title || '未命名文档'} · MkDocs Web`;
+    renderNotes(); renderStats(); renderOutline();
+  }
+  for (const [id, entry] of editors) {
+    if (id === workspace.activeId) continue;
+    const note = workspace.notes.find(item => item.id === id);
+    if (!note) { entry.host.remove(); editors.delete(id); continue; }
+    if (entry.instance.getMarkdown() !== note.content) entry.instance.setMarkdown(note.content, false);
+  }
+  return true;
+}
 $('#retry-note').onclick = () => selectNote(workspace.activeId);
 
 function createNote(content = '', title = '未命名文档', folderId = selectedFolderId) {
@@ -283,6 +325,7 @@ $<HTMLSelectElement>('#font-select').onchange = event => {
 };
 const gitPanel = createGitPanel(workspace, {
   notify,
+  sync: syncWorkspace,
   changed(noteId, folderId, refreshEditors) {
     if (refreshEditors) {
       loading = true;

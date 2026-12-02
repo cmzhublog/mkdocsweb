@@ -10,6 +10,7 @@ const esc = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '
 export function createGitPanel(workspace: Workspace, hooks: {
   changed: (noteId?: string, folderId?: string, refreshEditors?: boolean) => void;
   notify: (message: string) => void;
+  sync: () => Promise<boolean>;
 }) {
   const dialog = document.createElement('dialog'); dialog.className = 'git-dialog';
   document.body.append(dialog);
@@ -25,6 +26,15 @@ export function createGitPanel(workspace: Workspace, hooks: {
     const el = dialog.querySelector<HTMLElement>('#git-status')!;
     el.textContent = message; el.classList.toggle('git-error', error);
   };
+  function rememberToken(repository: { owner: string; repo: string }) {
+    const value = field('git-token').value.trim();
+    if (value) tokens.set(tokenKey(repository), value);
+  }
+  async function syncLatest() {
+    const current = repo();
+    if (current) rememberToken(current);
+    if (await hooks.sync()) status('已同步其他页面的最新数据。');
+  }
   function tokenFor(repository: { owner: string; repo: string }) {
     const key = tokenKey(repository);
     const token = field('git-token').value.trim() || tokens.get(key) || '';
@@ -74,11 +84,16 @@ export function createGitPanel(workspace: Workspace, hooks: {
       });
     } else {
       dialog.querySelector<HTMLButtonElement>('#git-forget')!.onclick = () => run(async () => { await api('/git/credential', 'DELETE', { repository: `${repository.owner}/${repository.repo}` }); tokens.delete(tokenKey(repository)); field('git-token').value = ''; status('当前账号为此仓库保存的令牌已删除。'); });
-      dialog.querySelector<HTMLButtonElement>('#git-review')!.onclick = () => {
-        try { reviewed = gitChanges(workspace, repository); renderPreview(repository, reviewed); status(reviewed.length ? `共 ${reviewed.length} 项更改。可展开查看内容，确认后提交。` : '文档与导入时的版本一致。'); }
-        catch (error) { reviewed = null; status((error as Error).message, true); }
-      };
+      dialog.querySelector<HTMLButtonElement>('#git-review')!.onclick = () => run(async () => {
+        await syncLatest();
+        const target = repo(); if (!target) return;
+        reviewed = gitChanges(workspace, target);
+        renderPreview(target, reviewed);
+        status(reviewed.length ? `共 ${reviewed.length} 项更改。可展开查看内容，确认后提交。` : '文档与导入时的版本一致。');
+      });
       dialog.querySelector<HTMLButtonElement>('#git-pull')!.onclick = () => run(async () => {
+        await syncLatest();
+        const repository = repo(); if (!repository) return;
         if (gitChanges(workspace, repository).length) throw new Error('存在未提交的本地改动，已停止拉取。请先提交，或导出备份后手动合并。');
         status('正在拉取最新版本…');
         const snapshot = await new GitHubClient(tokenFor(repository)).clone(`https://github.com/${repository.owner}/${repository.repo}.git`, repository.branch);
@@ -88,6 +103,8 @@ export function createGitPanel(workspace: Workspace, hooks: {
         render(); status('已更新目录；已打开且未变更的文档继续使用缓存。');
       });
       dialog.querySelector<HTMLButtonElement>('#git-push')!.onclick = () => run(async () => {
+        await syncLatest();
+        const repository = repo(); if (!repository) return;
         const changes = gitChanges(workspace, repository);
         if (JSON.stringify(changes) !== JSON.stringify(reviewed)) throw new Error('更改清单发生了变化，请重新检查更改。');
         const outgoing = repositoryFiles(workspace, repository);
@@ -125,7 +142,7 @@ export function createGitPanel(workspace: Workspace, hooks: {
   });
   return {
     loadNote(noteId: string) { return loader.load(noteId); },
-    open(folderId: string | null, noteId: string) {
+    async open(folderId: string | null, noteId: string) {
       const note = workspace.notes.find(n => n.id === noteId);
       const findRepository = (id: string | null | undefined): GitRepository | undefined => {
         const seen = new Set<string>();
@@ -139,6 +156,9 @@ export function createGitPanel(workspace: Workspace, hooks: {
       const selected = findRepository(folderId) ?? findRepository(note?.folderId);
       selectedId = selected?.id ?? workspace.repositories?.[0]?.id ?? '';
       render(); dialog.showModal();
+      try {
+        if (await hooks.sync()) { reviewed = null; render(); status('已同步其他页面的最新数据。'); }
+      } catch (error) { status(error instanceof Error ? error.message : '同步最新数据失败。', true); }
     },
   };
 }
