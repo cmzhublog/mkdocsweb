@@ -58,7 +58,8 @@ export function createEditorToolbar(host: HTMLElement) {
   }
   const rememberAnchor = (event: Event) => {
     const button = (event.target as Element).closest<HTMLElement>('button');
-    if (button && buttons.contains(button)) anchor = button;
+    if (button && buttons.contains(button) && !button.closest('.toastui-editor-popup'))
+      anchor = button;
   };
   toolbar.addEventListener('pointerover', rememberAnchor);
   toolbar.addEventListener('click', rememberAnchor, true);
@@ -75,6 +76,7 @@ export function createEditorToolbar(host: HTMLElement) {
   viewport.addEventListener(
     'wheel',
     (event) => {
+      if (event.target instanceof Element && event.target.closest('.toastui-editor-popup')) return;
       if (
         event.ctrlKey ||
         event.shiftKey ||

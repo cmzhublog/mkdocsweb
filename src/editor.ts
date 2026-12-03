@@ -1,3 +1,5 @@
+import { tablePicker } from './table-picker.ts';
+import { tableControls } from './table-controls.ts';
 import { markdownPaste } from './markdown-paste.ts';
 import { activeLineSource } from './active-line-source.ts';
 import { bindEditorLinks } from './editor-links.ts';
@@ -196,6 +198,8 @@ export function mountEditor(
       autofocus: false,
       plugins: [
         [activeLineSource, { host }],
+        [tableControls, { host }],
+        tablePicker,
         markdownPaste,
         markdownShortcuts,
         clickToWrite,
@@ -207,7 +211,7 @@ export function mountEditor(
         ['heading', 'bold', 'italic', 'strike'],
         ['hr', 'quote'],
         ['ul', 'ol', 'task'],
-        ['table', 'link', 'image'],
+        ['link', 'image'],
         ['code', 'codeblock'],
       ],
       hooks: {
@@ -219,6 +223,7 @@ export function mountEditor(
     const stopCodeCopy = previewCodeCopy(host);
     const stopLinks = bindEditorLinks(host);
     const toolbar = createEditorToolbar(host);
+    toolbar.row.append(host.querySelector<HTMLElement>('.table-edit-controls')!);
     const destroyEditor = instance.destroy.bind(instance);
     instance.destroy = () => {
       stopLinks();

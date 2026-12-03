@@ -466,3 +466,187 @@ test('格式段落在文首文末使用方向键续写，不损坏 Markdown', as
   await expect.poll(() => note(page, 'c')).toMatch(/^标题之前\n+# /);
   await expect(body(page).getByRole('heading', { level: 1 })).toContainText('02_gitlab');
 });
+
+test.describe('表格行列编辑', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.getByRole('treeitem', { name: '旧版粘贴表格', exact: true }).click();
+    await expect(body(page).getByRole('table')).toBeVisible();
+  });
+  test('单元格原生编辑，上下加行和左右加列可保存刷新', async ({ page }) => {
+    const table = body(page).getByRole('table');
+    const tools = page.getByRole('group', { name: '表格编辑', exact: true });
+    await table.getByRole('cell', { name: 'Vector', exact: true }).click();
+    await expect(source(page)).toBeHidden();
+    await expect(tools).toBeVisible();
+    await tools.getByRole('button', { name: '下方加行', exact: true }).click();
+    await expect(table.getByRole('row')).toHaveCount(3);
+    await table.getByRole('cell', { name: 'Vector', exact: true }).click();
+    await tools.getByRole('button', { name: '上方加行', exact: true }).click();
+    await expect(table.getByRole('row')).toHaveCount(4);
+    await table.getByRole('cell', { name: 'Vector', exact: true }).click();
+    await tools.getByRole('button', { name: '左侧加列', exact: true }).click();
+    await expect(table.getByRole('columnheader')).toHaveCount(3);
+    await table.getByRole('cell', { name: 'Vector', exact: true }).click();
+    await tools.getByRole('button', { name: '右侧加列', exact: true }).click();
+    await expect(table.getByRole('columnheader')).toHaveCount(4);
+    await expect(table.getByRole('cell')).toHaveCount(12);
+    await table.getByRole('row').last().getByRole('cell').first().click();
+    await page.keyboard.type('新增单元格');
+    await expect.poll(() => note(page, 'd')).toContain('新增单元格');
+    await page.reload();
+    await expect(body(page).getByRole('row')).toHaveCount(4);
+    await expect(body(page).getByRole('columnheader')).toHaveCount(4);
+    await expect(body(page).getByRole('cell', { name: '新增单元格', exact: true })).toBeVisible();
+    await expect(body(page).getByRole('cell', { name: 'Vector', exact: true })).toBeVisible();
+    await expect(body(page).getByRole('cell', { name: 'data_dir', exact: true })).toBeVisible();
+    expect(await note(page)).toContain('第一段保持不变。');
+  });
+  test('表头下方加行保留表头，行列操作可以逐次撤销和重做', async ({ page }) => {
+    const table = body(page).getByRole('table');
+    const tools = page.getByRole('group', { name: '表格编辑', exact: true });
+    await table.getByRole('columnheader', { name: '组件', exact: true }).click();
+    await expect(tools.getByRole('button', { name: '上方加行', exact: true })).toBeDisabled();
+    await tools.getByRole('button', { name: '下方加行', exact: true }).click();
+    await expect(table.getByRole('row')).toHaveCount(3);
+    await expect(table.getByRole('columnheader')).toHaveText(['组件', '职责']);
+    await expect(table.getByRole('row').nth(2)).toContainText('Vector');
+    await table.getByRole('cell', { name: 'Vector', exact: true }).click();
+    await tools.getByRole('button', { name: '右侧加列', exact: true }).click();
+    await expect(table.getByRole('columnheader')).toHaveCount(3);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(table.getByRole('columnheader')).toHaveCount(2);
+    await expect(table.getByRole('row')).toHaveCount(3);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(table.getByRole('row')).toHaveCount(2);
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect(table.getByRole('row')).toHaveCount(3);
+  });
+  test('表格源码仍可修改，切换文档后不误操作旧表格', async ({ page }) => {
+    const tools = page.getByRole('group', { name: '表格编辑', exact: true });
+    await body(page).getByRole('cell', { name: 'Vector', exact: true }).click();
+    await tools.getByRole('button', { name: '表格源码', exact: true }).click();
+    await expect(source(page)).toBeVisible();
+    await source(page).fill('| 组件 | 职责 |\n| --- | --- |\n| 修改组件 | 修改职责 |');
+    await leave(page);
+    await expect(body(page).getByRole('cell', { name: '修改组件', exact: true })).toBeVisible();
+    await page.getByRole('treeitem', { name: '回归文档 A', exact: true }).click();
+    await expect(tools).toBeHidden();
+    await expect(body(page).getByRole('table')).toHaveCount(0);
+    await page.getByRole('treeitem', { name: '旧版粘贴表格', exact: true }).click();
+    await body(page).getByRole('cell', { name: '修改组件', exact: true }).click();
+    await tools.getByRole('button', { name: '下方加行', exact: true }).click();
+    await expect(body(page).getByRole('row')).toHaveCount(3);
+    await expect.poll(() => note(page, 'd')).toContain('修改职责');
+  });
+});
+
+test('窄屏键盘操作表格控件，单元格格式与邻近正文保持', async ({ page }) => {
+  await page.locator('#new-note').click();
+  await body(page).click();
+  await pasteText(
+    page,
+    '表格之前。\n\n| 组件 | 职责 |\n| --- | --- |\n| **加粗组件** | 原始职责 |\n\n表格之后。',
+  );
+  const table = body(page).getByRole('table');
+  await expect(table).toBeVisible();
+  await page.setViewportSize({ width: 760, height: 800 });
+  await table.getByRole('cell', { name: '加粗组件', exact: true }).click();
+  const tools = page.getByRole('group', { name: '表格编辑', exact: true });
+  const right = tools.getByRole('button', { name: '右侧加列', exact: true });
+  await right.focus();
+  await right.press('Enter');
+  await expect(table.getByRole('columnheader')).toHaveCount(3);
+  await expect(table.locator('strong')).toHaveText('加粗组件');
+  await expect(body(page)).toContainText('表格之前。');
+  await expect(body(page)).toContainText('表格之后。');
+  await expect.poll(() => activeContent(page)).toContain('**加粗组件**');
+  expect(await activeContent(page)).not.toContain('右侧加列');
+  await page.reload();
+  await expect(body(page).getByRole('columnheader')).toHaveCount(3);
+  await expect(body(page).locator('strong')).toHaveText('加粗组件');
+});
+
+test('插入表格按鼠标位置选择列数和行数', async ({ page }) => {
+  await page.locator('#new-note').click();
+  await body(page).click();
+  await page.getByRole('button', { name: '插入表格', exact: true }).click();
+  const grid = page.locator('.toastui-editor-popup-add-table .toastui-editor-table-selection');
+  await expect(grid).toBeVisible();
+  const rect = await grid.boundingBox();
+  if (!rect) throw new Error('Missing table picker');
+  await page.mouse.move(rect.x + 30, rect.y + 50);
+  await expect(page.locator('.toastui-editor-table-description')).toHaveText('2 x 3');
+  await page.mouse.click(rect.x + 30, rect.y + 50);
+  await expect(body(page).getByRole('columnheader')).toHaveCount(2);
+  await expect(body(page).getByRole('row')).toHaveCount(3);
+});
+
+for (const [columns, rows] of [
+  [1, 2],
+  [4, 5],
+  [10, 15],
+]) {
+  test(`精确输入 ${columns} 列 ${rows} 行插入并刷新恢复`, async ({ page }) => {
+    await page.locator('#new-note').click();
+    await body(page).click();
+    await page.getByRole('button', { name: '插入表格', exact: true }).click();
+    const picker = page.locator('.table-size-picker');
+    await picker.getByRole('spinbutton', { name: '列数', exact: true }).fill(String(columns));
+    await picker
+      .getByRole('spinbutton', { name: '行数（含表头）', exact: true })
+      .fill(String(rows));
+    await picker.getByRole('button', { name: '插入', exact: true }).click();
+    await expect(picker).toBeHidden();
+    const table = body(page).getByRole('table');
+    await expect(table.getByRole('columnheader')).toHaveCount(columns);
+    await expect(table.getByRole('row')).toHaveCount(rows);
+    await table.getByRole('cell').first().click();
+    await page.keyboard.type('尺寸回归');
+    await expect.poll(() => activeContent(page)).toContain('尺寸回归');
+    await page.reload();
+    await expect(body(page).getByRole('columnheader')).toHaveCount(columns);
+    await expect(body(page).getByRole('row')).toHaveCount(rows);
+  });
+}
+test('表格尺寸拒绝空值和越界，弹窗随窄屏重定位后仍正确选列', async ({ page }) => {
+  await page.locator('#new-note').click();
+  await body(page).click();
+  await page.getByRole('button', { name: '插入表格', exact: true }).click();
+  const picker = page.locator('.table-size-picker');
+  const columns = picker.getByRole('spinbutton', { name: '列数', exact: true });
+  const rows = picker.getByRole('spinbutton', { name: '行数（含表头）', exact: true });
+  const insert = picker.getByRole('button', { name: '插入', exact: true });
+  for (const value of ['', '0', '11', '2.5']) {
+    await columns.fill(value);
+    await expect(insert).toBeDisabled();
+  }
+  await columns.fill('3');
+  await rows.fill('1');
+  await expect(insert).toBeDisabled();
+  await rows.fill('16');
+  await expect(insert).toBeDisabled();
+  await rows.fill('3');
+  await expect(insert).toBeEnabled();
+  await page.setViewportSize({ width: 760, height: 700 });
+  const cell = picker.locator('[data-columns="4"][data-rows="3"]');
+  await cell.hover();
+  await expect(picker.locator('.toastui-editor-table-description')).toHaveText('4 x 3');
+  await cell.click();
+  await expect(body(page).getByRole('columnheader')).toHaveCount(4);
+  await expect(body(page).getByRole('row')).toHaveCount(3);
+});
+
+test('插入表格按钮有可见图标，默认和窄屏下可打开选择器', async ({ page }) => {
+  const button = page.getByRole('button', { name: '插入表格', exact: true });
+  await expect(button).toHaveCSS('background-image', /url\(/);
+  await expect(button).toHaveCSS('background-position-x', '-283px');
+  await button.click();
+  await expect(page.locator('.table-size-picker')).toBeVisible();
+  await page.locator('#doc-title').click();
+  await page.setViewportSize({ width: 760, height: 700 });
+  await button.scrollIntoViewIfNeeded();
+  await expect(button).toBeInViewport();
+  await expect(button).toHaveCSS('background-image', /url\(/);
+  await button.click();
+  await expect(page.locator('.table-size-picker')).toBeVisible();
+});

@@ -1116,3 +1116,58 @@ body.mermaid-viewer-open {
 .active-source-extra {
   display: none;
 }
+
+/* Contextual table controls share the existing horizontally scrolling toolbar. */
+.table-edit-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 0 8px;
+  border-left: 1px solid var(--line);
+}
+.table-edit-controls[hidden] {
+  display: none;
+}
+.table-edit-controls button {
+  white-space: nowrap;
+  font-size: 12px;
+}
+.table-edit-controls button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Relocated table popups select actual cells rather than cached page coordinates. */
+#app .table-size-fields {
+  display: flex;
+  gap: 12px;
+  margin-top: 12px;
+}
+#app .table-size-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+#app .table-size-fields input {
+  width: 88px;
+  padding: 5px 8px;
+  font: inherit;
+}
+#app .table-size-picker .toastui-editor-table-selection-layer {
+  pointer-events: none;
+  border-color: var(--green);
+  background: color-mix(in srgb, var(--green) 15%, transparent);
+}
+#app .table-size-picker .toastui-editor-table-selection-layer[hidden] {
+  display: none;
+}
+#app .table-size-picker .table-size-insert {
+  width: 100%;
+  margin-top: 10px;
+}
+#app .toastui-editor-popup-add-table .toastui-editor-popup-body {
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+}

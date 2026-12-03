@@ -18,6 +18,10 @@ const schema = new Schema({
     heading: { content: 'inline*', group: 'block', attrs: { level: { default: 2 } } },
     codeBlock: { content: 'text*', group: 'block', code: true },
     image: { inline: true, group: 'inline', atom: true, attrs: { src: {} } },
+    table: { content: 'tableBody', group: 'block' },
+    tableBody: { content: 'tableRow+' },
+    tableRow: { content: 'tableBodyCell+' },
+    tableBodyCell: { content: 'paragraph+' },
     text: { group: 'inline' },
   },
   marks: { strong: {}, link: { attrs: { linkUrl: {} } } },
@@ -139,4 +143,21 @@ test('selected images keep the native node selection instead of opening Markdown
   ]);
   const selected = EditorState.create({ schema, doc, selection: NodeSelection.create(doc, 1) });
   assert.equal(currentSourceBlock(selected), null);
+});
+
+test('table cells keep native editing while explicit table selection opens its Markdown source', () => {
+  const table = schema.node(
+    'table',
+    null,
+    schema.node(
+      'tableBody',
+      null,
+      schema.node('tableRow', null, schema.node('tableBodyCell', null, p('cell'))),
+    ),
+  );
+  const doc = schema.node('doc', null, [table, p('after')]);
+  const native = EditorState.create({ schema, doc, selection: TextSelection.create(doc, 5) });
+  assert.equal(currentSourceBlock(native), null);
+  const selected = native.apply(native.tr.setSelection(NodeSelection.create(doc, 0)));
+  assert.equal(currentSourceBlock(selected)?.node.type.name, 'table');
 });

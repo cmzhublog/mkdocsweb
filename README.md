@@ -266,6 +266,14 @@ go vet ./...
 | ⌘ / Ctrl + B / I     | 加粗 / 斜体  |
 | Esc                  | 退出专注模式 |
 
+## 表格编辑
+
+插入表格时可在格子中选择行列，或直接填写 **列数** 与 **行数（含表头）** 后插入；支持 1–10 列、2–15 行。弹窗在顶部工具栏移动或窄屏重定位后，选择仍按实际指向的格子生效。
+
+点击表格单元格直接编辑内容，顶部工具栏会显示 **上方加行 / 下方加行 / 左侧加列 / 右侧加列**，相对于当前选中的单元格添加，支持撤销、重做和保存。Markdown 首行保留为表头，表头上方不插入数据行；可在表头下方加行。
+
+点击 **表格源码** 编辑整张表的 Markdown，离开后恢复表格；表格单元格内不再自动切换整表源码。新增操作控件不会写进文档、Markdown 或 HTML 导出，窄屏可沿用顶部工具栏横向滚动。
+
 ## 代码格式与提交检查
 
 前端及 JS/TS、CSS、JSON、YAML、HTML、Markdown 文件使用项目锁定版本的 Prettier；Go 使用标准 gofmt。统一两空格、单引号、100 列目标宽度、尾逗号及 LF；Markdown 保留原有换行，不格式化模板字符串内的嵌入代码。Go 采用自身标准缩进，不套用前端规则。
@@ -278,7 +286,7 @@ npm run format:check    # 只检查，不修改
 
 可分别运行 `npm run format:frontend`、`npm run format:frontend:check`、`npm run format:go`、`npm run format:go:check`。Go 优先使用本机 gofmt；没有安装时使用 `backend/go.mod` 对应版本的 Go Docker 镜像，需要 Docker 可用及首次拉取镜像的网络权限。容器只检查时以只读方式挂载仓库，运行时禁用网络。
 
-编辑器遵循 `.editorconfig`，Prettier 遵循 `.prettierrc.json`。`.prettierignore` 排除凭据、运行数据、依赖、构建/测试产物、包锁文件和静态资源；Go 由独立脚本处理。GitHub Actions 在前端测试前检查 Prettier、后端测试前检查 gofmt，格式不符合时任务失败。格式调整与功能修改分开提交，后续修改先遵守既有配置，不引入相互冲突的格式化工具。
+编辑器遵循 `.editorconfig`，Prettier 遵循 `.prettierrc.json`。`.prettierignore` 排除凭据、运行数据、依赖、构建/测试产物、包锁文件和静态资源；Go 由独立脚本处理。GitHub Actions 在前端测试前检查 Prettier、后端测试前检查 gofmt，格式不符合时任务失败。后续所有代码修改均须运行格式化、通过格式检查及相关测试，检查失败先修复，不跳过或禁用检查；新增语言时补充对应的格式化和检查流程。格式调整与功能修改分开提交，后续修改先遵守既有配置，不引入相互冲突的格式化工具。
 
 ## 技术与许可证
 

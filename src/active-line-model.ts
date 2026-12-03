@@ -14,10 +14,14 @@ export function currentSourceBlock(state: EditorState): { from: number; node: PM
     !$from.depth
   )
     return null;
-  // Container syntax (list markers, quotes, table pipes) belongs to its Markdown block.
+  // Cells stay editable as a grid; selecting the table node explicitly opens its source.
+  for (let depth = 1; depth < $from.depth; depth++) {
+    if ($from.node(depth).type.name === 'table') return null;
+  }
+  // Container syntax (list markers and quotes) belongs to its Markdown block.
   for (let depth = 1; depth < $from.depth; depth++) {
     const node = $from.node(depth);
-    if (['bulletList', 'orderedList', 'blockQuote', 'table'].includes(node.type.name))
+    if (['bulletList', 'orderedList', 'blockQuote'].includes(node.type.name))
       return { from: $from.before(depth), node };
   }
   return { from: $from.before(), node: $from.parent };
