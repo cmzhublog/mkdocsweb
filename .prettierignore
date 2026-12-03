@@ -1,0 +1,20 @@
+# Local credentials, deployments, user data, dependencies and generated output.
+.env
+.env.*
+.secrets/
+.deploy/
+data/
+certs/
+backups/
+node_modules/
+dist/
+.buildx-tmp/
+.npm-cache/
+playwright-report/
+test-results/
+coverage/
+# Managed by npm; Go is formatted separately with gofmt.
+**/package-lock.json
+backend/
+# Preserve third-party/vector assets and their serialization.
+public/

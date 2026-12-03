@@ -8,7 +8,15 @@
 - 富文本粘贴支持 Markdown 表格（含行间空行），旧版转义管道表格重新打开可恢复渲染；代码上下文受保护。
 - 采用类似飞书文档的内容块续写：中间留白点击不插行，文末点击追加或复用空行；方向键在缺少输入位置的边界补行，Ctrl/Command + Enter 下方插行，加 Shift 上方插行；图片保留原生选中。
 - 已加入隔离的完整应用 Chromium 自动化和 GitHub Actions editor-e2e 任务。最新验证为 102 项单元/模型测试、30 项浏览器回归、TypeScript/生产构建通过；本机 app 已更新且健康。
+- 已接入 Prettier + gofmt 格式规范、本地格式命令及 CI 检查，详见下方代码格式约定。
 - 本次仓库提交包含上述编辑器修复、测试与 CI 配置。后文“尚未提交或推送”保留为当时的历史状态；最新提交状态以 Git 记录及文末交付记录为准。
+
+## 代码格式约定（2026-12-03）
+
+- 格式化使用锁定版本 Prettier（`.prettierrc.json`）与 Go 标准 gofmt；两空格、单引号、100 列目标宽度、尾逗号、LF，Go 按 gofmt 自身规范。Markdown proseWrap=preserve，embeddedLanguageFormatting=off，HTML 空白敏感性为 strict，以保护正文、模板与测试样例。
+- 修改后运行 `npm run format`；提交前运行 `npm run format:check`，并做与功能改动相符的测试。只处理格式的基线改动应与功能修改分开提交，不增添冲突的格式化器。
+- `scripts/format-go.sh` 优先本机 gofmt，否则使用 backend/go.mod 对应版本的 Go Docker 镜像；检查只读挂载、运行禁网。CI 分别在前后端测试前检查格式。
+- `.prettierignore` 排除凭据、运行数据、部署实例、依赖、生成产物、包锁文件、静态资源及由 gofmt 处理的 backend；不格式化用户文档和数据库内容。
 
 ## 当前功能与阅读顺序（2026-11-28 汇总）
 
@@ -126,27 +134,27 @@
 前端：TypeScript 严格模式、Vite、TOAST UI Editor 3.2.3、ProseMirror、DOMPurify、Lucide、fflate、Prism。
 后端：Go（`go.mod` 当前要求 1.26.11）、pgx/PostgreSQL 17、Argon2id、AES-GCM；仍保留旧版 bbolt 迁移兼容。
 
-| 文件 | 职责 |
-| --- | --- |
-| `src/main.ts`、`src/api.ts`、`src/account.ts` | 登录入口、后端请求、会话和账号管理 |
-| `src/editor.ts` | 页面布局、文档切换、编辑器缓存、工具栏挂载和导出 |
-| `src/editor-toolbar.ts` | 原生工具栏复用、单行滚动、弹层和提示定位 |
-| `src/markdown-shortcuts.ts` | Markdown 输入规则及回车转换 |
-| `src/code-highlighting.ts` | Prism 语言注册、安全代码高亮 |
+| 文件                                                               | 职责                                             |
+| ------------------------------------------------------------------ | ------------------------------------------------ |
+| `src/main.ts`、`src/api.ts`、`src/account.ts`                      | 登录入口、后端请求、会话和账号管理               |
+| `src/editor.ts`                                                    | 页面布局、文档切换、编辑器缓存、工具栏挂载和导出 |
+| `src/editor-toolbar.ts`                                            | 原生工具栏复用、单行滚动、弹层和提示定位         |
+| `src/markdown-shortcuts.ts`                                        | Markdown 输入规则及回车转换                      |
+| `src/code-highlighting.ts`                                         | Prism 语言注册、安全代码高亮                     |
 | `src/flow-source.ts`、`src/flow-layout.ts`、`src/flow-diagrams.ts` | Flow 语法检查、避障布局、安全 SVG 渲染及源码切换 |
-| `src/mermaid-source.ts`、`src/mermaid-diagrams.ts` | Mermaid 语法检查、懒加载渲染、样式清洗及源码切换 |
-| `src/code-blocks.ts` | 高亮插件适配、代码复制、预览控件及清理 |
-| `src/style.css`、`src/ui-polish.css` | 布局、字体、响应式、主题、语法色及界面视觉细节 |
-| `src/documents.ts`、`src/autosave.ts` | 工作区与目录模型、保存队列和冲突处理 |
-| `src/github.ts`、`src/git-ui.ts`、`src/git-types.ts` | GitHub 文档工作流与仓库面板 |
-| `src/images.ts`、`src/image-editor.ts`、`src/image-export.ts` | 图片资产、鉴权预览、导出 |
-| `backend/server.go`、`backend/workspace.go` | HTTP、会话、鉴权、账号和工作区 API |
-| `backend/store.go`、`backend/database.go` | 加密存储、事务及 PostgreSQL/旧存储兼容 |
-| `backend/git.go`、`backend/images.go` | GitHub 代理、凭据及图片接口 |
-| `backend/config.go`、`backend/main.go` | 配置、启动、初始化和 CLI |
-| `tests/`、`backend/*_test.go` | 前端行为及后端集成测试 |
-| `compose.yaml`、`Dockerfile`、`scripts/setup-compose.sh` | 本地容器编译部署与密钥初始化 |
-| `deploy/nginx.conf.example`、`deploy/postgres/` | 后续反向代理示例和数据库初始化 |
+| `src/mermaid-source.ts`、`src/mermaid-diagrams.ts`                 | Mermaid 语法检查、懒加载渲染、样式清洗及源码切换 |
+| `src/code-blocks.ts`                                               | 高亮插件适配、代码复制、预览控件及清理           |
+| `src/style.css`、`src/ui-polish.css`                               | 布局、字体、响应式、主题、语法色及界面视觉细节   |
+| `src/documents.ts`、`src/autosave.ts`                              | 工作区与目录模型、保存队列和冲突处理             |
+| `src/github.ts`、`src/git-ui.ts`、`src/git-types.ts`               | GitHub 文档工作流与仓库面板                      |
+| `src/images.ts`、`src/image-editor.ts`、`src/image-export.ts`      | 图片资产、鉴权预览、导出                         |
+| `backend/server.go`、`backend/workspace.go`                        | HTTP、会话、鉴权、账号和工作区 API               |
+| `backend/store.go`、`backend/database.go`                          | 加密存储、事务及 PostgreSQL/旧存储兼容           |
+| `backend/git.go`、`backend/images.go`                              | GitHub 代理、凭据及图片接口                      |
+| `backend/config.go`、`backend/main.go`                             | 配置、启动、初始化和 CLI                         |
+| `tests/`、`backend/*_test.go`                                      | 前端行为及后端集成测试                           |
+| `compose.yaml`、`Dockerfile`、`scripts/setup-compose.sh`           | 本地容器编译部署与密钥初始化                     |
+| `deploy/nginx.conf.example`、`deploy/postgres/`                    | 后续反向代理示例和数据库初始化                   |
 
 ## 本地编译和部署
 
@@ -249,21 +257,20 @@ git diff --check
 
 ### 补充提交记录与最新验证
 
-| 提交 | 后续完成内容 |
-| --- | --- |
-| `45693ac` | 首次创建项目上下文 `agent.md` |
-| `38e4cf8` | 界面配色、搜索、选中态、焦点及深色弹窗优化 |
+| 提交      | 后续完成内容                                                  |
+| --------- | ------------------------------------------------------------- |
+| `45693ac` | 首次创建项目上下文 `agent.md`                                 |
+| `38e4cf8` | 界面配色、搜索、选中态、焦点及深色弹窗优化                    |
 | `d34e2b2` | 代码类型右对齐及复制 Emoji 阶段实现，图标方案后被下一提交替代 |
-| `892f6c1` | 主题色复制 SVG、字体尺寸匹配及延迟提示 |
-| `acf9a5a` | Flow 渲染、源码切换、安全 SVG 与图形导出 |
-| `afa0a46` | ELK 正交避障、统一节点及悬停全文 |
-| `b5fd869` | 宽度自适应、纵向扩展及取消 Flow 横向滚动 |
+| `892f6c1` | 主题色复制 SVG、字体尺寸匹配及延迟提示                        |
+| `acf9a5a` | Flow 渲染、源码切换、安全 SVG 与图形导出                      |
+| `afa0a46` | ELK 正交避障、统一节点及悬停全文                              |
+| `b5fd869` | 宽度自适应、纵向扩展及取消 Flow 横向滚动                      |
 
 - 截至 `b5fd869`：生产构建通过，55 项前端测试通过，包含 648、310、240 布局宽度下的纵向重排与节点/语义边保留检查。
 - 浏览器验证了桌面及 390px 窄屏无横向页面溢出，图形高度随内容延伸；窗口改变会重新布局。还验证过源码编辑往返、复制原文、未知/错误语法提示、完整节点标签以及 HTML 导出无编辑控件。
 - 最近一次功能部署使用 `docker compose up -d --build --wait` 成功，应用与数据库健康；相关提交已推送至 `origin/main`。这是已完成验证的记录，新会话需要时应重新检查，不能当作永久运行保证。
 - 本次仅追加交接文档，不变更业务代码、密钥或用户数据，无需重建服务。以后新增要求继续对照已有章节，仅补充差异与最终决定，避免反复追加相同说明。
-
 
 ### 写作区空白点击插行（2026-11-27 补充）
 
@@ -273,7 +280,6 @@ git diff --check
 - TOAST UI 创建插件视图时编辑 DOM 可能尚未挂入写作区，需要为写作区容器查找保留回退；缓存编辑器的隐藏实例不能响应当前页面点击，销毁时移除监听。
 - 在隔离页面验证了上方、下方和远处空白插行、光标行首、立即输入正文、重复点击复用空行、代码保持不变，以及复制按钮、流程图节点和源码模式不误增行。此次功能完成后前端测试共 58 项通过。
 
-
 ### 正文首行退格跳转标题（2026-11-27 补充）
 
 - 即时编辑时，光标位于正文第一个顶层空段落，按 Backspace（Mac 的 ⌫）删除该空段落，并将焦点与折叠光标移至文档标题末尾，可直接继续输入标题。
@@ -281,7 +287,6 @@ git diff --check
 - 有选区、首段非空、非首行、嵌套段落、输入法组合阶段或带修饰键时不触发；源码模式保持原有退格行为。
 - 实现在 `src/click-to-write.ts` 的 `removeEmptyFirstLine` 和富文本按键处理里；删除支持撤销，标题输入使用 `setSelectionRange` 定位末尾，不全选标题。
 - 此次生产构建和 61 项前端测试通过；隔离浏览器验证了首行移除、代码保留、标题焦点与光标位置，以及跳转后直接追加标题文字。
-
 
 ### GitLab 风格 Git 更改审阅（2026-11-27 补充）
 
@@ -294,7 +299,6 @@ git diff --check
 - 检查更改展示的是当前工作区与仓库导入/提交基线的差异，不表示新增了远端 GitLab 服务支持，也不替代“拉取最新”。重命名仍沿用已有新增/删除路径的提交模型。
 - 原有快照检查、冲突保护、提交和非强制 push 逻辑保持不变。隔离浏览器验证了统计、文件删除、内容转义、按需读取和重试、请求复用、键盘展开及深浅主题；本次前端测试共 65 项通过。
 
-
 ### 左侧文件下拉删除菜单（2026-11-28 补充）
 
 - 左侧每个文件行末尾新增下拉按钮，菜单目前只有“删除当前文件”；文件夹行为不变，保留 34px 单行高度、目录缩进、标题省略和拖动整理。
@@ -303,7 +307,6 @@ git diff --check
 - 文件选择与下拉触发按钮为同级元素，不嵌套 button；下拉操作不触发文件选择或文件拖动。菜单配色跟随主题，删除操作使用危险色与文字标识。
 - `src/editor.ts` 的 `deleteNote(id)` 为标题删除按钮与文件菜单共用入口，按确认时捕获的目标 ID 删除文档及所属图片，清理已缓存编辑器；删除当前文件切换到剩余文档，删除最后一份时创建空文档。
 - 验证包括隔离菜单的删除目标、当前选择不变、键盘与收起、深色样式；现有 65 项前端测试和生产构建通过。真实文档仅验证确认框与取消，不为测试删除用户文档。
-
 
 ### 编辑区大块留白与正文越界布局修正（2026-11-28）
 
@@ -400,7 +403,6 @@ git diff --check
 - 镜像修复了严格 umask 导致启动脚本不可读的问题。自动审批曾拒绝脚本将 Token 设置为 `0644`；现已改为 `0600`，父目录 `0700`，凭据读取后立即降权运行，已验证实际 UID/GID、capabilities 与 no-new-privileges。
 - 真实 Token、DeepSeek Key、数据库和管理员密码、主密钥、数据库卷、备份及 `.deploy/` 中的真实配置均不提交。新环境从示例与初始化脚本准备，不复用或生成新的主密钥来打开原有加密数据。
 
-
 ### AI 结果 Markdown 渲染预览（2026-12-01）
 
 - 应用 AI 助手结果区默认显示渲染后的 Markdown，通过“预览 / 编辑 Markdown”切换；生成完成自动返回预览，修改源码后切回预览读取最新草稿。保存与下载继续使用 textarea 原始正文，不从渲染 DOM 反推内容。
@@ -458,12 +460,12 @@ git diff --check
 
 ### 本轮 Mermaid 与静态资源改动汇总（2026-12-01）
 
-| 提交 | 内容 |
-| --- | --- |
-| `9412dd9` | 新增 `mermaid` 围栏渲染：懒加载 `mermaid@11.17.2`、严格模式加 DOMPurify、主题样式按 SVG id 过滤、源码切换、HTML 导出内联 SVG |
-| `ec5174c` | `/assets/` 使用一年 `immutable` 缓存并按需 gzip；`index.html` 与 API 保持 `no-store`；新增 `backend/static_test.go` |
-| `86cc8c7` | Mermaid 首行容错：自动跳过标题行、`mermaid` 语言行、包裹围栏与零宽字符；无法识别时报错显示检测到的首行 |
-| `309336d` | 图表先改为固定原始尺寸、图内滚动与拖拽；该内嵌显示后被下一提交按用户要求替换，固定尺寸能力保留在全屏查看中 |
+| 提交      | 内容                                                                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `9412dd9` | 新增 `mermaid` 围栏渲染：懒加载 `mermaid@11.17.2`、严格模式加 DOMPurify、主题样式按 SVG id 过滤、源码切换、HTML 导出内联 SVG    |
+| `ec5174c` | `/assets/` 使用一年 `immutable` 缓存并按需 gzip；`index.html` 与 API 保持 `no-store`；新增 `backend/static_test.go`             |
+| `86cc8c7` | Mermaid 首行容错：自动跳过标题行、`mermaid` 语言行、包裹围栏与零宽字符；无法识别时报错显示检测到的首行                          |
+| `309336d` | 图表先改为固定原始尺寸、图内滚动与拖拽；该内嵌显示后被下一提交按用户要求替换，固定尺寸能力保留在全屏查看中                      |
 | `6c5463e` | 内嵌显示改为与 Flow 一致：填满写作宽度、无横向滚动；新增“全屏查看”对话框（适应屏幕、−/+ 缩放 20%–400%、拖拽平移、Esc/关闭退出） |
 
 - 最终行为：内嵌整图可见、大图文字等比缩小；需要看清细节时点“全屏查看”放大，源码保持不变，复制/保存/Git/Markdown 导出仍是原始 Mermaid 源码。
@@ -496,7 +498,6 @@ git diff --check
 - 新增 5 项回归测试，先验证删除、重命名和嵌套目录移动 3 个场景在旧实现中失败，再验证修复后通过；同时覆盖连续拉取、懒加载远端文件、保留文档 ID、冲突选远端和双方删除。全部 79 项前端测试、生产构建及 `git diff --check` 通过。此次不改后端和数据库，未通过真实仓库拉取或删除用户文档进行测试。
 - 已通过包含华为云覆盖配置的 Compose 重建部署应用，应用与数据库健康，保留现有数据库卷、主密钥和 MCP 服务；本次修复尚未提交或推送仓库。
 
-
 ### Kubernetes 只读故障查询模块（2026-12-02）
 
 - 用户要求与 Jenkins 一样接入平台，当前只支持查询故障。新增管理员入口 `?app=k8s`、`src/k8s.ts`、`backend/k8s.go` 和 `/api/k8s/{config,tools,call,history}`；复用既有鉴权、CSRF、用户隔离、加密存储与 MCP HTTP 客户端，不改编辑器和数据库结构。
@@ -508,14 +509,12 @@ git diff --check
 - 验证：前端 79 项测试、TypeScript/生产构建、Go 全套 PostgreSQL 隔离 race 测试、go vet、上游容器集成测试、部署配置/RBAC 渲染及 diff check 通过。浏览器隔离数据验证保存连接、加载功能、Pod 状态、previous 日志、历史快照和 AI 预选链接，390px 页面无横向溢出。
 - 已保留华为云覆盖配置重建本机 app；app/db 健康，healthz/readyz 返回 200，既有 Jenkins/Huawei MCP 健康，数据卷与主密钥保留。本轮未提交或推送。
 
-
 ### 转义 Markdown 链接兼容（2026-12-02）
 
 - 用户示例 `[参考链接 hami]\(https\://project-hami.io/zh/)&#x20;` 的外层左括号被转义，标准 Markdown 会显示为普通文字。新增 `src/escaped-links.ts`，在文档载入、外部内容替换、源码切换回即时编辑及 AI 结果预览时，将这种 HTTP(S) 链接转换为标准链接；支持右括号同时转义、多个链接和尾随空格实体。
 - 保留代码围栏（含引用/列表中的围栏）、缩进代码、行内代码和 HTML 片段；不转换图片、被转义的左方括号、不安全协议、无效 URL 或含用户名密码的 URL。不批量修改数据库或仓库文档；编辑器加载的兼容稿使用标准链接，之后编辑保存/导出会序列化为正常 Markdown。
 - 新增 5 项回归测试，覆盖给定示例、双侧括号转义、标准链接、代码保护、HTML/不安全地址、多链接、CRLF 和幂等性。前端共 84 项测试、TypeScript/生产构建及 diff check 通过；隔离页面实际验证即时编辑/预览均只产生一条正确的 hami 链接，代码内示例仍保持原文，源码切换与 HTML 导出正常。未访问外部目标、未修改用户文档。
 - 使用包含华为云覆盖配置的 Compose 重建本机 app，保留原有数据卷、密钥及其他 MCP。本轮未提交或推送，Kubernetes 模块改动继续保留在工作区。
-
 
 ### 转义链接旧版保存格式补漏（2026-12-02）
 
@@ -524,14 +523,12 @@ git diff --check
 - 新增真实旧版保存字符串回归测试，先确认旧实现失败，再修复通过。全部 85 项前端测试、生产构建、diff check 通过；隔离浏览器实际完成“旧版富文本保存 → 修复后重开 → 再次保存 → 再次重开”，最终源码为标准 Markdown 链接，DOM 中确有 href 为 `https://project-hami.io/zh/` 的链接。没有读取或修改真实用户文档。
 - 使用含华为云覆盖配置的 Compose 重建本机 app；保留原数据、主密钥及 MCP 服务。用户需刷新加载新版本，再重新打开文档。未提交或推送仓库。
 
-
 ### 编辑器链接点击跳转（2026-12-02）
 
 - 用户反馈链接已渲染但点击不跳转。富文本 contenteditable 中的 anchor 需要显式激活，新增 `src/editor-links.ts` 并在每个编辑器宿主绑定/销毁事件；仅正文富文本和源码预览区域生效，不拦截工具栏或链接编辑弹窗。
 - 单击、Ctrl/Command 点击和鼠标中键在新标签页打开 HTTP(S) 目标，保留原文档标签页，使用 noopener/noreferrer 隔离新窗口；链接统一 target/rel。Alt/Option 与 Shift 点击沿用编辑/选区操作，拖选文字不打开网页，正文不写入额外标记；相对网页地址按 document.baseURI 解析，页内 # 锚点保留原生行为。拒绝 javascript/data/file 等协议、凭据 URL 及无效地址。
 - 新增 2 项 URL 安全和目标保持测试；全部 87 项前端测试、生产构建和 diff check 通过。隔离实际编辑器单击确实创建目标标签页（查询参数、fragment 均保留），目标页确认 opener 为 null，原编辑页面和 Markdown 正文保留；Alt 点击不新增标签。未访问外部目标或修改用户文档。
 - 已通过含华为云覆盖配置的 Compose 重建本机 app，保留数据、主密钥及既有 MCP 服务；用户刷新加载新版本后可直接点击链接。尚未提交或推送，之前的 Kubernetes 和转义链接修复继续保留在工作区。
-
 
 ### 当前 Markdown 块源码编辑（2026-12-02）
 
@@ -542,12 +539,10 @@ git diff --check
 - 新增 4 项事务回归测试：邻段/链接地址/加粗保留与原生 undo、空段落、标题改变、跨段选区/代码块原生处理、无效范围拒绝、多段拆分与合并、列表引用选择范围。全部 91 项前端测试、生产构建和 diff check 通过。隔离实际编辑器验证显示所有行内标记、修改地址与加粗、标题回车、列表/引用/表格源码和表格修改、跨段拆分后保存、离开恢复渲染；Ctrl 点击实际创建正确目标标签页，单击进入源码。未读取或修改真实用户文档。
 - 已使用含华为云覆盖配置的 Compose 重建本机 app；保留数据、密钥和其他 MCP。用户刷新加载新版本即可使用；未提交或推送。
 
-
 ### 本轮仓库提交范围（2026-12-02）
 
 - 按用户要求，将 Kubernetes 只读故障查询模块、转义链接兼容及旧版保存格式恢复、链接跳转和当前 Markdown 块源码编辑一并提交到 main 并推送到 origin。
 - 推送前获取远端，确认本地 HEAD 与 origin/main 一致；此前前端 91 项测试、生产构建、后端 race/vet、固定上游 MCP 隔离集成及部署渲染检查均已通过，本机平台健康。`.env`、`.secrets/`、`.deploy/` 与真实凭据继续忽略，不包含在提交中。
-
 
 ### 编辑器自动化回归与数据保护修复（2026-12-03）
 
@@ -561,7 +556,6 @@ git diff --check
 - 验证：92 项前端模型/单元测试、12 项真实 Chromium E2E（含 CI 模式）、TypeScript/生产构建、workflow YAML 解析及 diff check 通过。后端未变更，此轮未重复 Go 测试。所有测试仅使用临时数据与独立浏览器上下文，没有修改用户文档。
 - 本轮保留现有 Compose 覆盖配置、数据卷和密钥更新本机 app；尚未提交或推送，CI 配置待后续推送时在 GitHub 执行。
 
-
 ### 标题源码被遮挡修复（2026-12-03）
 
 - 用户截图反馈点击正文标题进入编辑后文字消失。新增与截图一致的首行长标题测试，复现源码框 value 完整但屏幕没有显示：实际 elementFromPoint 命中 ProseMirror 正文，而非源码 textarea。此前仅检查 toBeVisible/value 的测试不足以发现遮挡。
@@ -569,7 +563,6 @@ git diff --check
 - 定位时动态查找已挂载的真实 ww-container，避免构造期捕获临时父容器导致滚动后裁切位置错误。分别复制 fontFamily/fontSize/fontWeight/fontStyle，修复计算 font 简写为空时标题输入字号未继承。
 - 增加首行长标题及二至六级标题 6 项 E2E，验证真实点击命中、原始标题完整、追加编辑不损坏原文、字号保持、滚动后可见和保存。原有段落激活用例也加入 elementFromPoint 遮挡检查。测试共 18 项浏览器回归全部通过；92 项前端测试、生产构建及 diff check 通过。测试仅使用隔离数据，未读取或修改真实用户文档。
 - 已保留华为云覆盖配置、原数据卷和密钥重建本机 app；刷新页面可加载修复。此轮及上一轮回归配置仍未提交或推送。
-
 
 ### Markdown 表格粘贴与旧内容恢复（2026-12-03）
 
@@ -580,7 +573,6 @@ git diff --check
 - 新增 5 项纯解析测试，以及标准/空行表格粘贴保存刷新、旧版已保存表格恢复、一次撤销、HTML 表格保留、代码块原文保护 6 项 E2E。合计 97 项前端测试、24 项 Chromium E2E、生产构建和 diff check 通过。所有浏览器测试使用隔离夹具，未读取或修改真实用户文档。
 - 已保留华为云覆盖配置、数据库卷和密钥重建本机 app；用户刷新后重新打开文档即可加载修复。与前两轮的回归和标题修复一同保留在工作区，尚未提交或推送。
 
-
 ### 飞书式内容块续写与键盘插行（2026-12-03）
 
 - 按用户要求改造空白点击逻辑：正文中间、内容块之间的留白不再创建段落；仅文章最后一个块下方的可见写作区点击才追加或复用末尾空段落，重复点击不堆积空行。此规则取代早期“任意附近留白插行”的记录。
@@ -590,9 +582,15 @@ git diff --check
 - 验证：102 项前端单元/模型测试、30 项 Chromium E2E、TypeScript/生产构建通过；浏览器仅访问隔离夹具，未操作用户文档。本轮不涉及后端修改，未重复 Go 测试。尚未提交或推送，保留此前授权的工作区改动。
 - 已使用含华为云覆盖配置的 Compose 更新本机 app，保留数据库卷、密钥及原有 MCP；/healthz、/readyz 均正常，app、数据库、Jenkins MCP 和华为云 MCP 均健康。用户刷新页面加载新版本即可。
 
-
 ### 编辑器改动汇总与仓库交付（2026-12-03）
 
 - 按用户要求，将自动化回归、标题源码可见性修复、Markdown 表格粘贴/旧内容兼容、飞书式内容块续写及对应文档一并纳入此次提交，目标为 origin/main。
 - 提交前获取远端，确认 HEAD 与 origin/main 一致；检查差异无空白错误，最新 102 项单元/模型测试、30 项 Chromium E2E 及生产构建已通过。此次仅汇总文档与交付既有已验证改动，不重复无关测试。
 - `.env`、`.secrets/`、`.deploy/`、本机凭据及测试运行产物继续忽略。GitHub Actions 实际运行结果需在推送后的远端任务中确认，本地通过不代表远端任务已通过。
+
+### 统一代码格式与 CI 检查（2026-12-03）
+
+- 按用户确认的建议，先接入锁定版本 Prettier 3.10.1 和标准 gofmt；不在本次增加广泛 lint 规则、迁移框架或改变业务逻辑。新增 .prettierrc.json、.prettierignore、.editorconfig 和 scripts/format-go.sh；README 与本文件记录后续执行约定。
+- 新增 npm run format / format:check 及 frontend/go 分项命令。前端和配置/文档完成首次统一排版；Go 源码原本符合 gofmt，无需修改。Go 脚本优先本机工具，否则使用 backend/go.mod 对应版本的官方 Go Docker 镜像，检查时只读挂载，容器运行禁网。
+- GitHub Actions 的 frontend job 增加 Prettier 检查，backend job 增加 gofmt 检查。工具配置与文档、首次纯格式基线分别提交，便于后续审阅；此次未推送仓库。
+- 验证：完整 format:check、Prettier --debug-check、102 项单元/模型测试、30 项 Chromium 回归、2 项华为云模拟网关测试、TypeScript/生产构建、部署配置渲染/初始化幂等及 diff check 全部通过。临时 Go 夹具验证了检查拒绝不规范输入、格式化修复及二次检查通过；未修改正式文档、数据、凭据或运行中服务。后端 Go 文件无变更，未重复后端功能测试。

@@ -16,6 +16,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run format:frontend:check
       - run: npm test
       - run: npm run test:huaweicloud-mcp
       - run: npm run build
@@ -64,6 +65,8 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - name: Check Go formatting
+        run: sh ../scripts/format-go.sh --check
       - run: go test -race ./...
       - name: PostgreSQL integration tests
         run: go test -race -count=1 ./...

@@ -10,7 +10,13 @@
     "test:k8s-mcp": "node --test tests/k8s-upstream.test.mjs",
     "test:huaweicloud-mcp": "node --test tests/huaweicloud-gateway.test.mjs",
     "test:e2e": "playwright test",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "format": "npm run format:frontend && npm run format:go",
+    "format:check": "npm run format:frontend:check && npm run format:go:check",
+    "format:frontend": "prettier --write .",
+    "format:frontend:check": "prettier --check .",
+    "format:go": "sh scripts/format-go.sh --write",
+    "format:go:check": "sh scripts/format-go.sh --check"
   },
   "dependencies": {
     "@toast-ui/editor": "3.2.3",
@@ -33,6 +39,7 @@
   "devDependencies": {
     "@playwright/test": "1.65.2",
     "@types/prismjs": "^1.26.6",
+    "prettier": "3.10.1",
     "prosemirror-inputrules": "^1.7.0",
     "prosemirror-keymap": "^1.2.3",
     "prosemirror-model": "^1.25.13",
