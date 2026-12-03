@@ -3,6 +3,7 @@ import { Fragment, type Node as PMNode } from 'prosemirror-model';
 export function currentSourceBlock(state: EditorState): {from:number;node:PMNode} | null {
   if (state.selection instanceof NodeSelection) {
     const node=state.selection.node;
+    if(node.type.name==='image')return null;
     if (node.isBlock && !node.type.spec.code) return {from:state.selection.from,node};
   }
   const {$from,$to} = state.selection;
@@ -22,4 +23,12 @@ export function replaceSourceBlock(state:EditorState, from:number, size:number, 
   const tr=state.tr.replaceWith(from,from+size,fragment);
   tr.setSelection(TextSelection.near(tr.doc.resolve(from+Math.max(1,fragment.size-1))));
   return {tr,size:fragment.size};
+}
+
+/** Serialization escapes and whitespace changes do not make plain text formatted. */
+export function hasSourceSyntax(node:PMNode):boolean {
+  if(node.type.name!=='paragraph')return true;
+  let formatted=false;
+  node.descendants(child=>{if((child.isText && child.marks.length>0) || (child.isInline && !child.isText))formatted=true;});
+  return formatted;
 }

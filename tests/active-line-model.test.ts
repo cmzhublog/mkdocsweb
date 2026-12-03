@@ -1,10 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Schema,Fragment} from 'prosemirror-model';
-import {EditorState,TextSelection} from 'prosemirror-state';
+import {EditorState,NodeSelection,TextSelection} from 'prosemirror-state';
 import {history,undo} from 'prosemirror-history';
-import {currentSourceBlock,replaceSourceBlock} from '../src/active-line-model.ts';
-const schema=new Schema({nodes:{doc:{content:'block+'},paragraph:{content:'inline*',group:'block'},blockQuote:{content:'block+',group:'block'},bulletList:{content:'listItem+',group:'block'},listItem:{content:'paragraph block*'},heading:{content:'inline*',group:'block',attrs:{level:{default:2}}},codeBlock:{content:'text*',group:'block',code:true},text:{group:'inline'}},marks:{strong:{},link:{attrs:{linkUrl:{}}}}});
+import {currentSourceBlock,replaceSourceBlock,hasSourceSyntax} from '../src/active-line-model.ts';
+const schema=new Schema({nodes:{doc:{content:'block+'},paragraph:{content:'inline*',group:'block'},blockQuote:{content:'block+',group:'block'},bulletList:{content:'listItem+',group:'block'},listItem:{content:'paragraph block*'},heading:{content:'inline*',group:'block',attrs:{level:{default:2}}},codeBlock:{content:'text*',group:'block',code:true},image:{inline:true,group:'inline',atom:true,attrs:{src:{}}},text:{group:'inline'}},marks:{strong:{},link:{attrs:{linkUrl:{}}}}});
 const p=(text:string)=>schema.node('paragraph',null,text?schema.text(text):undefined);
 function state(){
  const doc=schema.node('doc',null,[p('before'),p('middle'),p('after')]);
@@ -45,4 +45,17 @@ test('list and quote source include their containing Markdown block',()=>{
   const selected=EditorState.create({schema,doc,selection:TextSelection.create(doc,container.type.name==='bulletList'?4:3)});
   const block=currentSourceBlock(selected)!;assert.equal(block.from,0);assert.equal(block.node.type.name,container.type.name);
  }
+});
+
+test('plain text and trailing spaces do not activate a lossy source conversion',()=>{
+ assert.equal(hasSourceSyntax(p('New ')),false);
+ assert.equal(hasSourceSyntax(p('abc.def [literal]')),false);
+ assert.equal(hasSourceSyntax(schema.node('paragraph',null,schema.text('bold',[schema.marks.strong.create()]))),true);
+ assert.equal(hasSourceSyntax(schema.node('heading',{level:2},schema.text('title'))),true);
+});
+
+test('selected images keep the native node selection instead of opening Markdown source',()=>{
+ const doc=schema.node('doc',null,[schema.node('paragraph',null,schema.node('image',{src:'fixture.png'}))]);
+ const selected=EditorState.create({schema,doc,selection:NodeSelection.create(doc,1)});
+ assert.equal(currentSourceBlock(selected),null);
 });

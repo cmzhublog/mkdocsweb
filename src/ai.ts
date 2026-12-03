@@ -1,4 +1,4 @@
-import { normalizeEscapedLinks } from './escaped-links.ts';
+import { normalizeEditorMarkdown } from './markdown-compat.ts';
 import { createID } from './ids.ts';
 import { api } from './api';
 import { appURL } from './navigation';
@@ -61,7 +61,7 @@ export function mountAI() {
     previewButton.setAttribute('aria-pressed', String(isPreview));
     sourceButton.setAttribute('aria-pressed', String(!isPreview));
     if (isPreview) {
-      if (renderedMarkdown !== output.value) { viewer.setMarkdown(normalizeEscapedLinks(output.value)); renderedMarkdown = output.value; }
+      if (renderedMarkdown !== output.value) { viewer.setMarkdown(normalizeEditorMarkdown(output.value)); renderedMarkdown = output.value; }
       $<HTMLElement>('.ai-preview-empty').hidden = !!output.value.trim();
     }
   }

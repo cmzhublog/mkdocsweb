@@ -19,3 +19,6 @@ backups/
 
 .buildx-tmp/
 .npm-cache/
+
+playwright-report/
+test-results/

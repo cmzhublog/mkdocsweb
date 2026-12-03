@@ -19,6 +19,26 @@ jobs:
       - run: npm test
       - run: npm run test:huaweicloud-mcp
       - run: npm run build
+  editor-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: editor-e2e-failure
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
   backend:
     runs-on: ubuntu-latest
     services:

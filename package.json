@@ -9,6 +9,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "test:k8s-mcp": "node --test tests/k8s-upstream.test.mjs",
     "test:huaweicloud-mcp": "node --test tests/huaweicloud-gateway.test.mjs",
+    "test:e2e": "playwright test",
     "test": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "dependencies": {
@@ -30,6 +31,7 @@
     }
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/prismjs": "^1.26.6",
     "prosemirror-inputrules": "^1.7.0",
     "prosemirror-keymap": "^1.2.3",

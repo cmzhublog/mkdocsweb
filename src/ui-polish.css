@@ -284,7 +284,8 @@ body.mermaid-viewer-open { overflow:hidden; }
 .active-line-source[hidden], .active-line-source-error[hidden] { display:none; }
 .active-line-source-error { position:absolute; z-index:6; max-width:90%; padding:8px 12px; font-size:12px; background:var(--paper); color:var(--ink); border:1px solid var(--line); }
 
-.active-line-layer { position:absolute; z-index:5; overflow:hidden; pointer-events:none; }
+/* Toast UI places its visible editor at 20 and its popups at 30. */
+.active-line-layer { position:absolute; z-index:21; overflow:hidden; pointer-events:none; }
 .active-line-layer[hidden] { display:none; }
 .active-line-source, .active-line-source-error { pointer-events:auto; }
 

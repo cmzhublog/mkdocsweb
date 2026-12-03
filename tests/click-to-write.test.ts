@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Schema } from 'prosemirror-model';
-import { EditorState, TextSelection } from 'prosemirror-state';
+import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { history, undo } from 'prosemirror-history';
-import { lineAtBoundary, removeEmptyFirstLine } from '../src/click-to-write.ts';
+import { lineAtBoundary, lineBesideSelection, lineAtArrowEdge, removeEmptyFirstLine } from '../src/click-to-write.ts';
 
 const schema = new Schema({nodes:{
-  doc:{content:'block+'},paragraph:{content:'text*',group:'block'},
-  codeBlock:{content:'text*',group:'block',code:true},text:{},
+  doc:{content:'block+'},paragraph:{content:'inline*',group:'block'},
+  codeBlock:{content:'text*',group:'block',code:true},image:{inline:true,group:'inline',atom:true,attrs:{src:{}}},text:{group:'inline'},
 }});
 function state(nodes: ReturnType<typeof schema.node>[]) {
   return EditorState.create({schema,doc:schema.node('doc',null,nodes),plugins:[history()]});
@@ -77,4 +77,45 @@ test('text, non-first lines, nested/selected content do not trigger title naviga
   assert.equal(removeEmptyFirstLine(second),null);
   const selected=initial.apply(initial.tr.setSelection(TextSelection.create(initial.doc,1,3)));
   assert.equal(removeEmptyFirstLine(selected),null);
+});
+
+test('explicit block shortcuts insert above/below and remain undoable without changing the block',()=>{
+ for(const direction of [-1,1] as const){
+  const initial=state([line('正文'),code()]);
+  const next=initial.apply(lineBesideSelection(initial,direction)!);
+  assert.equal(next.doc.childCount,3);
+  assert.equal(next.doc.child(direction<0?0:1).content.size,0);
+  assert.equal(next.doc.child(direction<0?1:0).textContent,'正文');
+  assert.ok(undo(next,tr=>assert.ok(next.apply(tr).doc.eq(initial.doc))));
+ }
+});
+test('ordinary middle navigation and empty document do not accumulate blank paragraphs',()=>{
+ const initial=state([line('第一段'),line('中间段'),line('最后段')]);
+ const middle=initial.apply(initial.tr.setSelection(TextSelection.create(initial.doc,6)));
+ assert.equal(lineAtArrowEdge(middle,-1),null);
+ assert.equal(lineAtArrowEdge(middle,1),null);
+ assert.equal(lineAtArrowEdge(state([line()]),-1),null);
+ assert.equal(lineAtArrowEdge(state([line()]),1),null);
+ const top=initial.apply(lineAtArrowEdge(initial,-1)!);
+ assert.equal(top.doc.firstChild!.content.size,0);
+});
+test('selected images retain their content while direction keys supply missing input paragraphs',()=>{
+ const image=schema.node('image',{src:'fixture.png'});
+ for(const direction of [-1,1] as const){
+  let initial=state([schema.node('paragraph',null,image)]);
+  initial=initial.apply(initial.tr.setSelection(NodeSelection.create(initial.doc,1)));
+  const next=initial.apply(lineAtArrowEdge(initial,direction)!);
+  assert.equal(next.doc.childCount,2);
+  assert.equal(next.doc.child(direction<0?1:0).firstChild!.attrs.src,'fixture.png');
+  assert.equal(next.selection.$from.parent.content.size,0);
+ }
+});
+test('code edge navigates an existing neighbor and inserts only when no writable neighbor exists',()=>{
+ let initial=state([code(),line('正文')]);
+ initial=initial.apply(initial.tr.setSelection(TextSelection.create(initial.doc,initial.doc.firstChild!.nodeSize-1)));
+ const next=initial.apply(lineAtArrowEdge(initial,1)!);
+ assert.equal(next.doc.childCount,2);
+ assert.equal(next.selection.$from.parent.textContent,'正文');
+ const lone=state([code()]);
+ assert.equal(lone.apply(lineAtArrowEdge(lone,-1)!).doc.firstChild!.type.name,'paragraph');
 });

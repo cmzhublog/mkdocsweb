@@ -13,3 +13,6 @@ backend/mkdocsweb
 backups
 
 .deploy/
+
+playwright-report/
+test-results/
