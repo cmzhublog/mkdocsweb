@@ -24,5 +24,7 @@ Prism.languages.flowchart = Prism.languages.flow;
 export { Prism };
 export function highlightCode(code: string, language: string) {
   const grammar = Object.hasOwn(Prism.languages, language) ? Prism.languages[language] : undefined;
-  return grammar && typeof grammar === 'object' ? Prism.highlight(code, grammar, language) : code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return grammar && typeof grammar === 'object'
+    ? Prism.highlight(code, grammar, language)
+    : code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

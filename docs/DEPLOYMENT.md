@@ -61,12 +61,12 @@ docker buildx build --platform linux/amd64,linux/arm64 \
 
 脚本只生成缺少的文件，保留已有配置和密码。包含四个独立随机值：
 
-| 文件 | 用途 |
-| --- | --- |
-| `.secrets/master_key` | AES-256-GCM 主密钥，32 个随机字节的 Base64 表示；必须独立备份 |
-| `.secrets/postgres_password` | `mkdocsweb` 数据库角色密码 |
-| `.secrets/postgres_admin_password` | PostgreSQL `postgres` 超级用户密码 |
-| `.secrets/admin_password` | 首个网页管理员的初始化密码 |
+| 文件                               | 用途                                                          |
+| ---------------------------------- | ------------------------------------------------------------- |
+| `.secrets/master_key`              | AES-256-GCM 主密钥，32 个随机字节的 Base64 表示；必须独立备份 |
+| `.secrets/postgres_password`       | `mkdocsweb` 数据库角色密码                                    |
+| `.secrets/postgres_admin_password` | PostgreSQL `postgres` 超级用户密码                            |
+| `.secrets/admin_password`          | 首个网页管理员的初始化密码                                    |
 
 `.secrets` 目录权限为 0700。Compose 直接挂载文件，文件可读使 UID 10001 应用进程能够读取其专用挂载；宿主机其他普通用户不能遍历目录。脚本拒绝覆盖空密钥。
 
@@ -225,15 +225,15 @@ kubectl -n mkdocsweb get pods,svc,pvc
 
 资源包括：
 
-| 资源 | 职责 |
-| --- | --- |
-| `StatefulSet/db`、`Service/db` | 单实例 PostgreSQL 17，使用 UID/GID 70（Alpine 镜像） |
-| PVC `data-db-0` | PostgreSQL 持久数据，默认 10Gi |
-| ConfigMap `postgres-init-*` | 与 Compose 同源的数据库角色/库初始化脚本 |
-| Secret `mkdocsweb-secrets-*` | 主密钥、数据库密码和初始管理员密码 |
-| ConfigMap `app-config-*` | 非敏感应用配置 |
-| Deployment `app` 的 initContainer | 使用应用镜像执行 `bootstrap-admin` |
-| Deployment `app` 主容器、Service `app` | UID/GID 10001，8080 端口，ClusterIP 内部服务 |
+| 资源                                   | 职责                                                 |
+| -------------------------------------- | ---------------------------------------------------- |
+| `StatefulSet/db`、`Service/db`         | 单实例 PostgreSQL 17，使用 UID/GID 70（Alpine 镜像） |
+| PVC `data-db-0`                        | PostgreSQL 持久数据，默认 10Gi                       |
+| ConfigMap `postgres-init-*`            | 与 Compose 同源的数据库角色/库初始化脚本             |
+| Secret `mkdocsweb-secrets-*`           | 主密钥、数据库密码和初始管理员密码                   |
+| ConfigMap `app-config-*`               | 非敏感应用配置                                       |
+| Deployment `app` 的 initContainer      | 使用应用镜像执行 `bootstrap-admin`                   |
+| Deployment `app` 主容器、Service `app` | UID/GID 10001，8080 端口，ClusterIP 内部服务         |
 
 数据库慢于应用创建时，initContainer 可能暂时重试，数据库可用后会继续执行。初始化失败不会跳过并进入网页服务。已有用户时，每次 rollout 的初始化容器都会成功退出，不重置密码。主容器不挂载 PostgreSQL 超级用户密码或初始管理员密码；应用和初始化容器均使用只读根文件系统。
 
@@ -413,19 +413,19 @@ kubectl -n mkdocsweb exec -i db-0 -- pg_restore -U postgres -d mkdocsweb \
 
 ## 9. 排障
 
-| 现象 | 核对内容 |
-| --- | --- |
-| `APP_ORIGIN` 不匹配 / 403 | 浏览器协议、域名、端口是否一致，代理是否保留 Host |
-| HTTPS 入口返回 426 | `ALLOW_HTTP=false` 时，真实代理来源是否匹配 `TRUSTED_PROXY_CIDR`，是否覆盖 X-Forwarded-Proto |
-| `MASTER_KEY does not match database` | 恢复原主密钥；不要生成新密钥或删除数据库绕过 |
-| `init` 或 initContainer 失败 | `db` 是否健康、应用数据库和角色是否创建、Secret 文件权限、镜像与初始化密码格式 |
-| Kubernetes Pod `Pending` | PVC 是否 Bound、StorageClass/PV、容量、节点资源和调度事件 |
-| `ImagePullBackOff` | 镜像标签、CPU 架构、仓库网络和 imagePullSecrets；初始化容器也需要拉取镜像 |
-| 已有数据库密码认证失败 | Secret 是否对应数据库实际密码；改文件不会自动 ALTER ROLE |
-| 初始化完成却不能用文件密码登录 | 是否已有账号或管理员已经改密；bootstrap 不覆盖旧账号 |
-| `/healthz` 200、`/readyz` 503 | 应用存活但数据库不可用，检查 DB、网络和连接配置；就绪失败不等于要重建数据库 |
-| 上传 / 保存大工作区失败 | 代理请求体限制、超时、应用 64 MiB 保存上限与内存 |
-| AI 不可用 | 当前用户是否配置 Key、余额/权限、出站 DeepSeek 网络；Jenkins MCP 尚未随部署模板实现 |
+| 现象                                 | 核对内容                                                                                     |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `APP_ORIGIN` 不匹配 / 403            | 浏览器协议、域名、端口是否一致，代理是否保留 Host                                            |
+| HTTPS 入口返回 426                   | `ALLOW_HTTP=false` 时，真实代理来源是否匹配 `TRUSTED_PROXY_CIDR`，是否覆盖 X-Forwarded-Proto |
+| `MASTER_KEY does not match database` | 恢复原主密钥；不要生成新密钥或删除数据库绕过                                                 |
+| `init` 或 initContainer 失败         | `db` 是否健康、应用数据库和角色是否创建、Secret 文件权限、镜像与初始化密码格式               |
+| Kubernetes Pod `Pending`             | PVC 是否 Bound、StorageClass/PV、容量、节点资源和调度事件                                    |
+| `ImagePullBackOff`                   | 镜像标签、CPU 架构、仓库网络和 imagePullSecrets；初始化容器也需要拉取镜像                    |
+| 已有数据库密码认证失败               | Secret 是否对应数据库实际密码；改文件不会自动 ALTER ROLE                                     |
+| 初始化完成却不能用文件密码登录       | 是否已有账号或管理员已经改密；bootstrap 不覆盖旧账号                                         |
+| `/healthz` 200、`/readyz` 503        | 应用存活但数据库不可用，检查 DB、网络和连接配置；就绪失败不等于要重建数据库                  |
+| 上传 / 保存大工作区失败              | 代理请求体限制、超时、应用 64 MiB 保存上限与内存                                             |
+| AI 不可用                            | 当前用户是否配置 Key、余额/权限、出站 DeepSeek 网络；Jenkins MCP 尚未随部署模板实现          |
 
 ```sh
 # Compose

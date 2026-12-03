@@ -39,11 +39,11 @@ docker compose -f compose.yaml -f compose.huaweicloud.yaml -f compose.k8s.yaml \
 
 平台页面保存：
 
-| 字段 | 本机默认值 |
-|---|---|
-| 连接名称 | 自定义，例如生产环境 |
+| 字段         | 本机默认值                |
+| ------------ | ------------------------- |
+| 连接名称     | 自定义，例如生产环境      |
 | MCP 服务地址 | `http://k8s-mcp:8080/mcp` |
-| 代理令牌 | 内部 Compose 无代理时留空 |
+| 代理令牌     | 内部 Compose 无代理时留空 |
 
 点击“测试连接并加载功能”，填写 **context** 和 **namespace** 后查询。先看 Pod 状态，按 Pod 名查询详情、Warning 事件和 previous 日志；Deployment 等工作负载查询默认 `apps/v1`，Job/CronJob 用 `batch/v1`，Node/PVC 用 `v1`。Node 忽略命名空间。
 

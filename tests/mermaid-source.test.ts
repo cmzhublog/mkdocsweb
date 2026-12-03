@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkMermaidSource, isMermaidLanguage, mermaidSourceForRender } from '../src/mermaid-source.ts';
+import {
+  checkMermaidSource,
+  isMermaidLanguage,
+  mermaidSourceForRender,
+} from '../src/mermaid-source.ts';
 
 test('accepts common Mermaid diagram types, frontmatter and init directives', () => {
   const sources = [

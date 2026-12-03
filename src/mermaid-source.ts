@@ -1,7 +1,8 @@
 export const isMermaidLanguage = (language: string) => /^mermaid$/i.test(language);
 
 // Keep the accepted list explicit so unknown diagram types fail with a useful hint.
-const diagramTypes = /^(flowchart|graph|sequenceDiagram|classDiagram|classDiagram-v2|stateDiagram|stateDiagram-v2|erDiagram|journey|gantt|pie|quadrantChart|requirementDiagram|gitGraph|mindmap|timeline|sankey-beta|xychart-beta|block-beta|packet-beta|architecture-beta|kanban|radar-beta|treemap-beta|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment|info)\b/;
+const diagramTypes =
+  /^(flowchart|graph|sequenceDiagram|classDiagram|classDiagram-v2|stateDiagram|stateDiagram-v2|erDiagram|journey|gantt|pie|quadrantChart|requirementDiagram|gitGraph|mindmap|timeline|sankey-beta|xychart-beta|block-beta|packet-beta|architecture-beta|kanban|radar-beta|treemap-beta|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment|info)\b/;
 
 const invisible = /[\uFEFF\u200B-\u200D\u2060]/g;
 const normalize = (source: string) => source.replace(/\r\n?/g, '\n').replace(invisible, '');
@@ -9,7 +10,8 @@ const isDirective = (line: string) => line.startsWith('%%');
 
 function frontmatterEnd(lines: string[]) {
   if (lines[0]?.trim() !== '---') return -1;
-  for (let index = 1; index < lines.length; index++) if (lines[index].trim() === '---') return index;
+  for (let index = 1; index < lines.length; index++)
+    if (lines[index].trim() === '---') return index;
   return -1;
 }
 
@@ -45,10 +47,13 @@ function firstMeaningfulLine(source: string) {
 
 export function checkMermaidSource(source: string) {
   if (!normalize(source).trim()) throw new Error('请输入 Mermaid 图表定义，例如 graph TD; A-->B。');
-  if (source.length > 30000 || source.split('\n').length > 500) throw new Error('Mermaid 图表过大，请拆分后预览。');
+  if (source.length > 30000 || source.split('\n').length > 500)
+    throw new Error('Mermaid 图表过大，请拆分后预览。');
   const renderable = mermaidSourceForRender(source);
   if (!diagramTypes.test(firstMeaningfulLine(renderable))) {
     const first = firstMeaningfulLine(source).slice(0, 30);
-    throw new Error(`无法识别图表类型（检测到首行“${first || '空'}”），请以 graph、flowchart、sequenceDiagram 等开头。`);
+    throw new Error(
+      `无法识别图表类型（检测到首行“${first || '空'}”），请以 graph、flowchart、sequenceDiagram 等开头。`,
+    );
   }
 }

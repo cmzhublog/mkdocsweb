@@ -12,10 +12,10 @@ metadata:
   name: platform-diagnostics
   namespace: default
 rules:
-  - apiGroups: [""]
+  - apiGroups: ['']
     resources: [pods, events, persistentvolumeclaims]
     verbs: [get, list]
-  - apiGroups: [""]
+  - apiGroups: ['']
     resources: [pods/log]
     verbs: [get]
   - apiGroups: [apps]

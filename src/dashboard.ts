@@ -1,4 +1,17 @@
-import { createIcons, LayoutDashboard, BookOpen, GitBranch, UserRound, Users, ArrowUpRight, LogOut, ShieldCheck, Sparkles, TerminalSquare, Cloud } from 'lucide';
+import {
+  createIcons,
+  LayoutDashboard,
+  BookOpen,
+  GitBranch,
+  UserRound,
+  Users,
+  ArrowUpRight,
+  LogOut,
+  ShieldCheck,
+  Sparkles,
+  TerminalSquare,
+  Cloud,
+} from 'lucide';
 import { api, type Session } from './api';
 import { accountPanel } from './account';
 import { appURL } from './navigation';
@@ -6,7 +19,10 @@ import './dashboard.css';
 
 const icon = (name: string) => `<i data-lucide="${name}" aria-hidden="true"></i>`;
 
-export function mountDashboard(session: Session, view: 'dashboard' | 'ai' | 'jenkins' | 'huaweicloud' | 'k8s' = 'dashboard') {
+export function mountDashboard(
+  session: Session,
+  view: 'dashboard' | 'ai' | 'jenkins' | 'huaweicloud' | 'k8s' = 'dashboard',
+) {
   const app = document.querySelector<HTMLElement>('#app')!;
   const ai = view === 'ai';
   const jenkins = view === 'jenkins';
@@ -54,18 +70,47 @@ export function mountDashboard(session: Session, view: 'dashboard' | 'ai' | 'jen
         <footer class="dashboard-footer">文档与 Git 连接按账号独立保存。</footer>
       </div>
     </main>`;
-  app.querySelectorAll<HTMLElement>('[data-username]').forEach(el => { el.textContent = session.user.username; });
-  app.querySelector<HTMLElement>('.dashboard-avatar')!.textContent = session.user.username.slice(0, 1).toUpperCase();
-  app.querySelectorAll<HTMLButtonElement>('[data-account]').forEach(button => {
-    button.onclick = () => accountPanel(session, async () => {}, button.dataset.account === 'users' ? 'users' : 'password');
+  app.querySelectorAll<HTMLElement>('[data-username]').forEach((el) => {
+    el.textContent = session.user.username;
+  });
+  app.querySelector<HTMLElement>('.dashboard-avatar')!.textContent = session.user.username
+    .slice(0, 1)
+    .toUpperCase();
+  app.querySelectorAll<HTMLButtonElement>('[data-account]').forEach((button) => {
+    button.onclick = () =>
+      accountPanel(
+        session,
+        async () => {},
+        button.dataset.account === 'users' ? 'users' : 'password',
+      );
   });
   const logout = app.querySelector<HTMLButtonElement>('#dashboard-logout')!;
   logout.onclick = async () => {
     logout.disabled = true;
     const status = app.querySelector<HTMLElement>('#dashboard-status')!;
     status.textContent = '';
-    try { await api('/auth/logout', 'POST'); location.assign(appURL('dashboard')); }
-    catch (error) { status.textContent = `退出失败：${(error as Error).message}`; logout.disabled = false; }
+    try {
+      await api('/auth/logout', 'POST');
+      location.assign(appURL('dashboard'));
+    } catch (error) {
+      status.textContent = `退出失败：${(error as Error).message}`;
+      logout.disabled = false;
+    }
   };
-  createIcons({ icons: { LayoutDashboard, BookOpen, GitBranch, UserRound, Users, ArrowUpRight, LogOut, ShieldCheck, Sparkles, TerminalSquare, Cloud }, attrs: { 'stroke-width': 1.7 } });
+  createIcons({
+    icons: {
+      LayoutDashboard,
+      BookOpen,
+      GitBranch,
+      UserRound,
+      Users,
+      ArrowUpRight,
+      LogOut,
+      ShieldCheck,
+      Sparkles,
+      TerminalSquare,
+      Cloud,
+    },
+    attrs: { 'stroke-width': 1.7 },
+  });
 }

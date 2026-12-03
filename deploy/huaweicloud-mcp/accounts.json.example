@@ -1,4 +1,4 @@
 [
-  {"id":"production","name":"生产账号","ak":"填写只读 IAM 用户的 AK","sk":"填写对应 SK"},
-  {"id":"testing","name":"测试账号","ak":"填写另一个账号的 AK","sk":"填写对应 SK"}
+  { "id": "production", "name": "生产账号", "ak": "填写只读 IAM 用户的 AK", "sk": "填写对应 SK" },
+  { "id": "testing", "name": "测试账号", "ak": "填写另一个账号的 AK", "sk": "填写对应 SK" }
 ]

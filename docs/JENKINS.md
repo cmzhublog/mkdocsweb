@@ -143,14 +143,14 @@ kubectl -n mkdocsweb logs deployment/jenkins-mcp --tail=100
 
 ## 排障与边界
 
-| 情况 | 处理 |
-| --- | --- |
-| MCP 地址不在允许范围 | 在部署侧设置准确的 `JENKINS_MCP_ALLOWED_ORIGINS` 并更新应用；不要扩大到任意来源 |
-| 连接成功但查询失败 | 检查 MCP 到 Jenkins 网络、API Token、任务路径和 Jenkins 读取权限 |
-| API Token 填在平台仍不能连 Jenkins | 平台字段是 MCP 代理 Token；Jenkins Token 应配置到 MCP 服务 Secret |
-| 未发现支持的工具 | 确认连接的是所选 Jenkins MCP 的 `/mcp` 地址，而不是 Jenkins 网页或其他 MCP |
-| 任务名称包含上游不支持的字符 | 当前固定上游版本有自己的任务路径字符校验，需要在后续版本验证兼容性，不能绕过成任意代理 URL |
-| AI 快照不存在 | 最近查询超过 10 条、连接地址改变或连接已移除后，重新查询并从控制台进入 AI |
-| 需要触发构建、停止任务或执行 Shell | 当前只读实现不支持，后续需单独设计执行能力；不会通过 MCP 来源接口执行 |
+| 情况                               | 处理                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| MCP 地址不在允许范围               | 在部署侧设置准确的 `JENKINS_MCP_ALLOWED_ORIGINS` 并更新应用；不要扩大到任意来源            |
+| 连接成功但查询失败                 | 检查 MCP 到 Jenkins 网络、API Token、任务路径和 Jenkins 读取权限                           |
+| API Token 填在平台仍不能连 Jenkins | 平台字段是 MCP 代理 Token；Jenkins Token 应配置到 MCP 服务 Secret                          |
+| 未发现支持的工具                   | 确认连接的是所选 Jenkins MCP 的 `/mcp` 地址，而不是 Jenkins 网页或其他 MCP                 |
+| 任务名称包含上游不支持的字符       | 当前固定上游版本有自己的任务路径字符校验，需要在后续版本验证兼容性，不能绕过成任意代理 URL |
+| AI 快照不存在                      | 最近查询超过 10 条、连接地址改变或连接已移除后，重新查询并从控制台进入 AI                  |
+| 需要触发构建、停止任务或执行 Shell | 当前只读实现不支持，后续需单独设计执行能力；不会通过 MCP 来源接口执行                      |
 
 协议使用官方 [Go MCP SDK](https://github.com/modelcontextprotocol/go-sdk) 的 Streamable HTTP 客户端，连接和调用有超时及响应大小保护。当前保留的是查询快照，不是不可篡改、长期保留的审计日志；若需合规审计，应增加独立审计存储与保留策略。

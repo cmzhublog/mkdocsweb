@@ -16,7 +16,11 @@ test('requested languages and common aliases highlight syntax without changing c
   for (const [language, code] of cases) {
     const html = highlightCode(code, language);
     assert.match(html, /class="token /, language);
-    const plain = html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    const plain = html
+      .replace(/<[^>]*>/g, '')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&');
     assert.equal(plain, code, language);
   }
 });
@@ -25,6 +29,9 @@ test('unknown, empty and inherited property language names render literal HTML s
   for (const language of ['unknown', '', 'text', '__proto__', 'constructor']) {
     const html = highlightCode('<script>alert("x")</script> & x', language);
     assert.ok(!html.includes('<script>'));
-    assert.equal(html.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'), '<script>alert("x")</script> & x');
+    assert.equal(
+      html.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'),
+      '<script>alert("x")</script> & x',
+    );
   }
 });

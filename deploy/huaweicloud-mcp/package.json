@@ -1,1 +1,8 @@
-{"name":"mkdocsweb-huaweicloud-billing-mcp","private":true,"type":"module","dependencies":{"huaweicloud-devkit":"1.1.18"}}
+{
+  "name": "mkdocsweb-huaweicloud-billing-mcp",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "huaweicloud-devkit": "1.1.18"
+  }
+}

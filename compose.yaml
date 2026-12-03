@@ -14,7 +14,7 @@ x-app: &app
     JENKINS_MCP_ALLOWED_ORIGINS: ${JENKINS_MCP_ALLOWED_ORIGINS:-http://jenkins-mcp:8000}
     MASTER_KEY_FILE: /run/secrets/master_key
     PGHOST: db
-    PGPORT: "5432"
+    PGPORT: '5432'
     PGDATABASE: mkdocsweb
     PGUSER: mkdocsweb
     PGPASSWORD_FILE: /run/secrets/postgres_password
@@ -50,7 +50,7 @@ services:
 
   init:
     <<: *app
-    restart: "no"
+    restart: 'no'
     command: [bootstrap-admin]
     environment:
       <<: *app-env
@@ -68,7 +68,7 @@ services:
     <<: *app
     restart: unless-stopped
     ports:
-      - "${BIND_ADDR:-127.0.0.1}:${APP_PORT:-8080}:8080"
+      - '${BIND_ADDR:-127.0.0.1}:${APP_PORT:-8080}:8080'
     depends_on:
       db:
         condition: service_healthy
@@ -98,7 +98,7 @@ services:
       target: test
     environment:
       <<: *app-env
-      TEST_POSTGRES: "true"
+      TEST_POSTGRES: 'true'
     depends_on:
       db:
         condition: service_healthy
